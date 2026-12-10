@@ -1,5 +1,13 @@
 # Galehouse — Devlog
 
+## v1.0.0 — M6: release (2026-12-11)
+
+Release-only: version bump to 1.0.0, README + DEVLOG refresh, final verification, release tag v1.0.0. No gameplay, feel or UI code changed from the playtested v0.5.0 build — the sim, the days, the depth systems and the PEAK graphics pass are exactly as live-playtested.
+
+**The gates held:** M1–M5 all DONE and playtested GO in a real browser (D1/D9/D12 Rank S at par on v0.5.0; wrong-line D12 loses — the depth systems bite). Visual scorecard 2.5 average, no category below 2 (hero/world 3; lighting/UI 2 — the named target-3 misses stand as known polish, not blockers). Self-tests on the release build: smoke 350/350, bot all gates, render-check 85/85, tail-check 13/13, zero console errors. The swiftshader "dark pill" near the chip row was resolved live as a toast-box compositor artifact — absent in real Chrome at D12 turn 10.
+
+**Known gaps:** lighting and UI sit at 2, not the target 3 (the tower's shadow side is still flat in places; the gear line wraps to two lines on D12). The grind-dust bursts read blobby in stills and the gust streak is a 1.1s transient — both judged live, not from screenshots. None of these is game-breaking; all are recorded here rather than patched into the release build.
+
 ## v0.5.0 — M5: graphics & menu max-out (2026-12-10)
 
 No sim changes — the depth systems were already load-bearing (M2/M4). M5 is the PEAK pass: the mill, the cliff, the sea and the menu are authored now, not extruded. The M4 scorecard's weak category was materials (1: flat tower, flat sails); the wind-next chips could sit under the rotor arm; the menu was a flat cream slab hiding the mill.
