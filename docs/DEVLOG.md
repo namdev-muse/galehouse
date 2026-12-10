@@ -1,5 +1,23 @@
 # Galehouse — Devlog
 
+## v0.5.0 — M5: graphics & menu max-out (2026-12-10)
+
+No sim changes — the depth systems were already load-bearing (M2/M4). M5 is the PEAK pass: the mill, the cliff, the sea and the menu are authored now, not extruded. The M4 scorecard's weak category was materials (1: flat tower, flat sails); the wind-next chips could sit under the rotor arm; the menu was a flat cream slab hiding the mill.
+
+**Procedural textures on every surface.** Coursed slate stone on the tower (staggered blocks, mortar lines, per-stone shade), canvas weave with seams and sun-bleach on the sails, timber grain on the cap/door/spars/fence, strata bands on the cliff, burlap weave on the sacks, streaked dawn water on the sea — all canvas-authored in game.js, shared per role, and asserted by the render check (`materials()`).
+
+**Authored silhouettes.** The tower gains a stone trim ring at its foot and a timber gallery ring with railing under the cap, plus a brass finial; the sails gain a lattice frame (side rails, five battens, brass tip caps); each millstone gains a timber hopper and chute; boulders anchor the cliff foot and a stone path runs from the door to the fence. The sea gains four drifting white-capped wave ridges, and the dawn sun gains a soft glow sprite.
+
+**Light, deliberately.** A cool western fill light rims the tower against the sky, exposure eased to 1.0, and soft blob contact shadows ground the tower, the stones and the door sacks. The sky gradient gains a dawn-rose band at the horizon.
+
+**The wind-rose moved.** The forecast chips now sit at the right edge of the HUD, clear of the rotor's sweep, and the camera framing pulls back slightly — asserted by the render check (`layout()`: the rotor's highest reach clears the chips' bottom edge). The gear line still wraps to two lines on D12 and fits.
+
+**The menu is a showpiece.** The panel is narrower and drawn to the left on wide screens over a lighter backdrop, so the live mill, the sea and the dawn sun read on the right; the title's gold drifts across the letters like dawn light. The version number is off the menu entirely (the skill: no dev text on player-facing screens) — the live version is verified from the shipped game.js header instead. Existing saves still load (seeded v0.4.0 save asserted in the render check).
+
+**Deploy hardening.** `game.js` and `style.css` load with a `?v=0.5.0` cache-buster (and game.js imports `physics.js?v=0.5.0`), so a push can no longer serve a new index.html with a stale game.js — the mixed-version window that cost M4 its first live pass.
+
+**The gates held:** smoke 350/350, bot all gates (unchanged sim), render-check 80/80 + M5 checks, tail-check 13/13, zero console errors. Motion-sequence evidence (anticipation → impact → aftermath → settled) captured in screenshots.js alongside the late-game and fail states.
+
 ## v0.4.0 — M4: depth systems, unlocked in the UI (2026-12-10)
 
 No sim changes — the gears, gusts and links were already load-bearing (M2 proved the blind bots fail the late days). M4 is legibility: the systems were hidden behind a locked "?" slot in the HUD, and the gear line printed a raw sail id. Now the mill's rigging can be read.
