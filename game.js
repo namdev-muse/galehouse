@@ -772,6 +772,13 @@ function popAt(screenX, screenY, text, kind = '', ms = 2400) {
   el.textContent = text;
   el.style.left = `${screenX}px`;
   el.style.top = `${screenY}px`;
+  // The rise animation is percentage-based, so its duration must
+  // match the pop's lifetime — otherwise a long-lived pop (the
+  // 3.6s gust call) fades out after 2s and a slow observer never
+  // sees it (M3 live playtest: the gust pop fired in-view but
+  // expired before the screenshot). Full opacity now lasts to 75%
+  // of the stated lifetime.
+  el.style.animationDuration = `${ms}ms`;
   layer.appendChild(el);
   setTimeout(() => el.remove(), ms);
 }
@@ -1113,8 +1120,11 @@ function checkRunEnd() {
     addTrauma(0.3);
     hitStop(0.06);
     $('gameover-title').textContent = run.failReason === 'late' ? 'The order went stale' : 'The day ran out';
+    // A late loss names the orders it missed, not just the count —
+    // the player should know exactly which stone went stale.
+    const shortNames = run.level.stones.filter((st, i) => run.ground[i] < st.quota).map((st) => st.name);
     $('gameover-reason').textContent = run.failReason === 'late'
-      ? `An order missed its deadline on turn ${run.turn} — ${run.ground.filter((g, i) => g >= run.level.stones[i].quota).length} of ${run.level.stones.length} orders ground.`
+      ? `An order missed its deadline on turn ${run.turn} — ${run.ground.filter((g, i) => g >= run.level.stones[i].quota).length} of ${run.level.stones.length} orders ground (${shortNames.join(', ')} still short).`
       : `The turn budget ran out on turn ${run.turn} — ${run.ground.filter((g, i) => g >= run.level.stones[i].quota).length} of ${run.level.stones.length} orders ground.`;
     showScreen('gameover');
   }
