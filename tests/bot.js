@@ -1,4 +1,4 @@
-// Galehouse v0.2.0 — bot harness (anti-slop gates).
+// Galehouse v0.3.0 — bot harness (anti-slop gates).
 // Run: node tests/bot.js  (needs --max-old-space-size=4096: the
 // D12 link-blind BFS explores ~50s of state under the default 2GB
 // heap and OOMs; see package.json "bot" script.)

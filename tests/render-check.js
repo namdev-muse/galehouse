@@ -1,4 +1,4 @@
-// Galehouse v0.1.0 — headless browser render check.
+// Galehouse v0.3.0 — headless browser render check.
 // Serves the game dir over local HTTP, loads it in a headless
 // browser, and asserts the M1 build by hook and by eye:
 //   - the menu renders over a LIVE demo (the demo mill replays
@@ -24,6 +24,12 @@
 //   - music starts after Play and gains a voice as orders are
 //     ground; the feedback audit: angle / ground / miss / wait /
 //     restart / win / lose each fire their bundle
+//   - M3 feel & juice: the miss names itself within 100ms of the
+//     tap; the HUD score pops with the grind pulse; a just-ground
+//     order card pops in the HUD; waiting into a gust turn fires
+//     the gust bundle (streak + pop) exactly as angling into it
+//     does; a late loss is titled stale and gets its own sting,
+//     and every loss lands with a hit-stop
 //   - M1 feel & juice: a turn that grinds nothing says so (pop +
 //     toast + soft falling tone); hovering a dial lights its 3D
 //     sail and hovering a sail lights its dial; an order one
@@ -274,7 +280,7 @@ try {
   check('menu shows the version, no engine text', await page.evaluate(() => {
     const v = document.querySelector('#menu-version').textContent;
     const body = document.body.innerText;
-    return v.includes('v0.2.0') && !body.includes('Three.js') && !body.includes('0.160.0');
+    return v.includes('v0.3.0') && !body.includes('Three.js') && !body.includes('0.160.0');
   }));
   check('menu lists 12 days in the day select', await page.evaluate(() => {
     document.querySelector('#btn-levels').click();
@@ -371,6 +377,8 @@ try {
     return i.stones[0].ground === 6 && i.turn === 3;
   }));
   check('the grind pulse reads right after the turn', await page.evaluate(() => window.__galehouse.feel().grindPulse > 0));
+  check('the HUD score pops with the grind pulse', await page.evaluate(() =>
+    document.getElementById('hud-score').style.transform.includes('scale')));
   await page.waitForTimeout(900);
   await shot(page, 'play-d1-1280x720.png');
   await clickDial('s1', -1, 4);
@@ -381,6 +389,10 @@ try {
   await clickDial('s1', -1, 5);
   await clickDial('s1', -1, 6);
   await page.waitForFunction(() => window.__galehouse.state.phase === 'complete', null, { timeout: 60000, polling: 500 });
+  // The just-ground pip pop clears after 2s: read it before the
+  // other post-win checks, while the card still wears the class.
+  check('the just-ground order card pops in the HUD', await page.evaluate(() =>
+    document.querySelectorAll('#orders .order-card.just-ground').length >= 1));
   check('real-click playthrough clears day 1 at exactly par 6', await page.evaluate(() => {
     const i = window.__galehouse.info();
     return i.turn === 6 && i.score === 1450;
@@ -455,8 +467,16 @@ try {
   check('Resume resumes the day', await page.evaluate(() => window.__galehouse.state.phase === 'playing'));
 
   // --- a turn that grinds nothing says so; hover link ----------------------
-  await page.click('.sail-dial[data-sail="s0"] .dial-plus');
+  // The miss feedback is synchronous in the tap handler: time the
+  // in-page click and read the toast in the same tick — the whole
+  // bundle (toast + tone + puff + shake) must land within 100ms.
+  const missTimed = await page.evaluate(() => {
+    const t0 = performance.now();
+    document.querySelector('.sail-dial[data-sail="s0"] .dial-plus').click();
+    return { dt: performance.now() - t0, toast: document.getElementById('toast-text').textContent };
+  });
   await page.waitForFunction(() => window.__galehouse.info().turn === 1, null, { timeout: 15000 });
+  check('a missed turn names itself within 100ms of the tap', missTimed.dt < 100 && missTimed.toast.includes('caught no wind'));
   check('a turn that grinds nothing says so (toast + no sacks ground)', await page.evaluate(() => {
     const i = window.__galehouse.info();
     const toast = document.getElementById('toast-text').textContent;
@@ -518,7 +538,8 @@ try {
   check('wasting the day loses late with a named summary', await page.evaluate(() => {
     const i = window.__galehouse.info();
     const reason = document.getElementById('gameover-reason').textContent;
-    return i.phase === 'gameover' && i.run && i.run.phase === 'lost' && i.failReason === 'late' && reason.includes('deadline');
+    const title = document.getElementById('gameover-title').textContent;
+    return i.phase === 'gameover' && i.run && i.run.phase === 'lost' && i.failReason === 'late' && reason.includes('deadline') && title.includes('stale');
   }));
   // The sun eases over ~17 frames; under swiftshader a frame can
   // take seconds, so give it a minute (a real browser does it in <1s).
@@ -628,6 +649,26 @@ try {
       !document.body.innerText.includes('sacks short');
   }));
   await day3.close();
+
+  // --- a gust waited into still doubles the sails (wait path) ---------------
+  // Day 3's gust is turn 5. Play the first four solver moves, then
+  // wait into it: the gust bundle (streak + pop) must fire on the
+  // wait path exactly as it does on the angle path.
+  const gustDay = await fresh(`http://127.0.0.1:${port}/?mill=3&unlock=1`);
+  await gustDay.waitForFunction(() => window.__galehouse.state.phase === 'playing', null, { timeout: 90000 });
+  await gustDay.waitForFunction(() => window.__galehouse.info().levelId === 3, null, { timeout: 15000 });
+  const sol3w = await gustDay.evaluate(() => window.__galehouse.solution(3));
+  for (let idx = 0; idx < 4; idx++) {
+    await gustDay.evaluate((mv) => window.__galehouse.angle(mv.sail, mv.dir), sol3w.path[idx]);
+    await gustDay.waitForFunction((t) => window.__galehouse.info().turn === t, idx + 1, { timeout: 15000 });
+  }
+  await gustDay.evaluate(() => window.__galehouse.wait());
+  await gustDay.waitForFunction(() => window.__galehouse.info().turn === 5, null, { timeout: 15000 });
+  check('waiting into the gust turn fires the gust bundle (streak + pop)', await gustDay.evaluate(() => {
+    const f = window.__galehouse.feel().feedback;
+    return f.gust >= 1 && f.wait >= 1 && document.body.innerText.includes('Gust!');
+  }));
+  await gustDay.close();
 
   // --- day 2 clears at par through the hook ----------------------------------
   const day2 = await fresh(`http://127.0.0.1:${port}/?mill=2&unlock=1`);

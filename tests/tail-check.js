@@ -1,4 +1,4 @@
-// Galehouse v0.1.0 — tail check: the short deep-link / a11y /
+// Galehouse v0.3.0 — tail check: the short deep-link / a11y /
 // portrait / HUD-overflow tail of render-check.js, split out so
 // it runs on its own. (The full render-check's long swiftshader
 // session is slow, so the tail proves in isolation what it
