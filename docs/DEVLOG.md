@@ -1,5 +1,21 @@
 # Galehouse — Devlog
 
+## v0.4.0 — M4: depth systems, unlocked in the UI (2026-12-10)
+
+No sim changes — the gears, gusts and links were already load-bearing (M2 proved the blind bots fail the late days). M4 is legibility: the systems were hidden behind a locked "?" slot in the HUD, and the gear line printed a raw sail id. Now the mill's rigging can be read.
+
+**The gear readout names the driver and the ratio.** "South Sail is linked to s0" is gone. The readout now reads "North Sail → Wheat Stone : Barley Stone (2:1) • East Sail rides the North Sail 1:1 • West Sail → Rye Stone" (D12), and counter-rotation gets its own wording: "South Sail counter-rotates to the North Sail" (D11). The phrasing lives in pure helpers in physics.js (`gearLineFor`, `linkPhrase`, `linkShort`) and is unit-tested in smoke.js — the HUD only renders it.
+
+**The "?" slot is unlocked.** The links chip read "Links: ? (locked)" on every linkless day, and its toast claimed the slot was "locked until Day 4" — stale since M2, when the first link landed on Day 7. It now reads "Links: none today" and the toast says links first appear on Day 7. All three chips name this day's rigging instead of a generic rule card: the geared sail and its ratio, the actual gust turns ("turns 6, 10 and 14"), the actual link.
+
+**A linked sail's denial names its driver.** Angling a follower used to toast a generic "linked to another". It now toasts "Linked sail — East Sail rides the North Sail 1:1 — angle the North Sail and it follows." The follower dials name the driver too ("Barley Stone · rides North Sail", "· counter-rotates to North Sail"), and How to Play gains a Links line.
+
+**The gates held:** smoke 350/350 (+9 M4 checks), bot all gates (unchanged sim), render-check 80/80 (+13 M4 checks: driver+ratio readout on D7/D11/D12, day-specific chip toasts, denial naming the driver, rank badge on the complete screen and the day-select card), tail-check 13/13, zero console errors.
+
+**M4 scorecard (baseline — M5 is the max-out pass):** 1.9 average on active-play shots (D1 mid-play, D3 gear day, D12 late game, fail state). Materials is the below-bar category (1: flat tower, flat sails — no stone courses, no canvas weave, no timber grain); the wind-next chips can sit under the rotor arm. Both are M5 work; the PEAK bar (no category <2, avg ≥2.5) is not met yet, and M4 does not pretend otherwise.
+
+**Known gaps (for M5+):** the full screenshots.js sweep timed out on its D2 page load under swiftshader (60s); the missing shots were captured by a targeted script instead, and the fail-state panel evidence comes from render-check (the sweep's fail capture raced the panel under swiftshader — same family as the M3 pop lesson, not a game bug). The 2560×1080 / 1080×2340 size sweep is still captured by `tests/sweep-remainder.js` for a live browser.
+
 ## v0.3.0 — M3: feel & juice (2026-12-10)
 
 No new days, no sim changes — the whole milestone is the feedback tier, closing the gaps the M1/M2 audit found. Every event now fires a complete bundle, and two wires that were set but never read are connected.
