@@ -1,1 +1,21 @@
-{"description":"Galehouse — a 3D windmill-sail puzzle. Angle the cream canvas sails of a sea-cliff windmill so the dawn wind grinds every grain order before its deadline.","devDependencies":{"playwright-core":"^1.49.0"},"license":"MIT","name":"galehouse","private":true,"scripts":{"bot":"node tests/bot.js","render-check":"node tests/render-check.js","screenshots":"node tests/screenshots.js","serve":"python3 -m http.server 8963","smoke":"node tests/smoke.js","sweep-remainder":"node tests/sweep-remainder.js","tail-check":"node tests/tail-check.js","test":"node tests/smoke.js && node tests/bot.js"},"type":"module","version":"0.1.0"}
+{
+  "description": "Galehouse \u2014 a 3D windmill-sail puzzle. Angle the cream canvas sails of a sea-cliff windmill so the dawn wind grinds every grain order before its deadline.",
+  "devDependencies": {
+    "playwright-core": "^1.49.0"
+  },
+  "license": "MIT",
+  "name": "galehouse",
+  "private": true,
+  "scripts": {
+    "bot": "node --max-old-space-size=4096 tests/bot.js",
+    "render-check": "node tests/render-check.js",
+    "screenshots": "node tests/screenshots.js",
+    "serve": "python3 -m http.server 8963",
+    "smoke": "node --max-old-space-size=4096 tests/smoke.js",
+    "sweep-remainder": "node tests/sweep-remainder.js",
+    "tail-check": "node tests/tail-check.js",
+    "test": "node --max-old-space-size=4096 tests/smoke.js && node --max-old-space-size=4096 tests/bot.js"
+  },
+  "type": "module",
+  "version": "0.2.0"
+}

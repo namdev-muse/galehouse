@@ -217,6 +217,17 @@ body.reduce-flashing .flash { display: none; }
   opacity: 0; transition: opacity 200ms ease;
 }
 .toast.show { opacity: 1; }
+/* Day-intro hint: pinned above the sail dials so it never covers
+   the wind-rose forecast rows (M1 playtest note, fixed at M2). */
+.intro {
+  position: fixed; bottom: 178px; left: 50%; transform: translateX(-50%); z-index: 11;
+  font-family: var(--serif); font-size: 15px; color: var(--paper);
+  background: rgba(42, 33, 24, 0.94); border: 1px solid var(--wheat);
+  border-radius: 8px; padding: 7px 16px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+  pointer-events: none; max-width: 92vw; text-align: center;
+  opacity: 0; transition: opacity 200ms ease;
+}
+.intro.show { opacity: 1; }
 .pops { position: fixed; inset: 0; pointer-events: none; z-index: 12; overflow: hidden; }
 .pop {
   position: absolute; font-family: var(--serif); font-weight: bold; font-size: 22px;

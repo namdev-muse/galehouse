@@ -1,4 +1,4 @@
-// Galehouse v0.1.0 — a 3D windmill-sail puzzle (Three.js).
+// Galehouse v0.2.0 — a 3D windmill-sail puzzle (Three.js).
 //
 // A stone windmill on a sea cliff at dawn. Four cream canvas
 // sails turn on the rotor; each turn the player angles ONE sail
@@ -856,14 +856,39 @@ function startLevelById(id, opts = {}) {
   startMusic();
   syncLevelView(true);
   updateHud();
-  if (!opts.silent) toast(`Day ${id} — ${level.name}. ${level.hint}`, 6000);
+  if (!opts.silent) showIntro(`Day ${id} — ${level.name}. ${level.hint}`);
   return true;
+}
+
+// The day-intro hint lives in its own banner above the sail
+// dials — the old toast sat at top:190px and covered the lower
+// wind-rose forecast rows until the first move (M1 playtest
+// note, fixed at M2). It hides on the first action or after 6s.
+function showIntro(text) {
+  const el = $('intro');
+  const txt = $('intro-text');
+  if (!el || !txt) return;
+  txt.textContent = text;
+  el.classList.add('show');
+  const sr = $('sr-status');
+  if (sr) sr.textContent = text;
+  clearTimeout(showIntro._t);
+  showIntro._t = setTimeout(hideIntro, 6000);
+}
+function hideIntro() {
+  const el = $('intro');
+  if (el) el.classList.remove('show');
+  const txt = $('intro-text');
+  if (txt) txt.textContent = '';
+  const sr = $('sr-status');
+  if (sr) sr.textContent = '';
 }
 
 // ------------------------------------------------------------------ play
 function doAngle(sailId, dir, via) {
   if (!state.run || state.phase !== 'playing' || state.demo) return false;
   ensureAudio();
+  hideIntro(); // the day hint steps aside once the player acts
   const level = state.run.level;
   const sail = level.sails.find((s) => s.id === sailId);
   // Let act() name the denial (unknown sail, bad direction, or a
@@ -973,6 +998,7 @@ function doAngle(sailId, dir, via) {
 function doWait() {
   if (!state.run || state.phase !== 'playing' || state.demo) return false;
   ensureAudio();
+  hideIntro(); // the day hint steps aside once the player acts
   const ok = act(state.run, { type: 'wait' });
   if (!ok) return false;
   const ev = state.run.lastEvent;
@@ -1148,6 +1174,11 @@ function updateHud(suppressWarnings = false) {
   const gust = gustAt(level, Math.max(1, run.turn + 1));
   const arrow = $('wind-arrow');
   if (arrow) arrow.style.transform = `rotate(${wind.dir * 45}deg)`;
+  // The big wind read is the wind of the NEXT turn (the one the
+  // next action will blow) — label it with its turn, so a gust
+  // turn is never mistaken for the wind that just blew (M1
+  // playtest note: the gust forecast looked offset by one).
+  $('wind-turn').textContent = `T${Math.max(1, run.turn + 1)}`;
   $('wind-dir').textContent = DIRS[wind.dir];
   $('wind-strength').textContent = '●'.repeat(wind.str) + '○'.repeat(3 - wind.str);
   $('wind-gust').style.display = gust ? '' : 'none';
@@ -1262,7 +1293,7 @@ function buildLevelGrid() {
     const done = Object.keys(save.best).length;
     bestEl.textContent = done
       ? `${done} of ${LEVELS.length} days ground — best ${Math.max(...Object.values(save.best).map((b) => b.score))} pts`
-      : 'Three days to grind. The dawn wind is waiting.';
+      : 'Twelve days to grind. The dawn wind is waiting.';
   }
 }
 
@@ -1351,6 +1382,9 @@ function toMenu() {
   state.phase = 'menu';
   state.demo = false;
   state.autopilot = false;
+  buildLevelGrid(); // the counter ("N of 12 days ground") must refresh
+  // after a win — it was stale on return until the Days panel
+  // rebuilt it (M1 playtest note, fixed at M2).
   showScreen('menu');
   startDemoLevel(1);
   updateHud();

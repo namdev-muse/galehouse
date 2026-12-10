@@ -71,7 +71,7 @@
 // wind that is here. The gate outranks the sketch (Carillon M1
 // lesson, Harborlight M1 lesson, Starwheel M1 lesson).
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 
 export const NOTCHES = 8; // compass notches around the rotor, 0..7 (0 = north)
 export const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -98,7 +98,7 @@ export const LEVELS = [
   {
     id: 1,
     name: 'First Wind',
-    hint: 'A south-east wind blows at turns 1–2, then a south-west wind at turns 3–6. The south-west wind is three notches away — a sail must start walking west on turn 1, not when the wind arrives.',
+    hint: 'One sail alone grinds 24 sacks by turn 6 — the order needs 30. Both sails must walk three notches west together, starting on turn 1, and the sail you leave behind still grinds the south-east wind while you walk the other.',
     sails: [
       { id: 's0', name: 'North Sail', drive: [{ stone: 0, ratio: 1 }], link: null },
       { id: 's1', name: 'South Sail', drive: [{ stone: 0, ratio: 1 }], link: null },
@@ -185,6 +185,304 @@ export const LEVELS = [
     ],
     gusts: [{ turn: 5 }],
     budget: 11, par: 8,
+  },
+  {
+    id: 4,
+    name: 'The Long Walk',
+    hint: 'The north wind dies after turn 2 and the south wind blows from turn 3. The south wind is four notches away — a sail must start walking south on turn 1, and the sail you leave behind still grinds the north wind while you walk the other.',
+    sails: [
+      { id: 's0', name: 'North Sail', drive: [{ stone: 0, ratio: 1 }], link: null },
+      { id: 's1', name: 'South Sail', drive: [{ stone: 0, ratio: 1 }], link: null },
+    ],
+    stones: [
+      { id: 'm0', name: 'Great Stone', grain: 'wheat', quota: 56, deadline: 9 },
+    ],
+    // Solver path (par 9): s0+ s0+ s0+ s0+ s1+ s1+ s1+ s1+ s0+ —
+    // both sails walk four notches south, one after the other;
+    // the sail left behind grinds the north wind (turns 1–2)
+    // while the other walks, and both sit square to the south
+    // wind together from turn 8. Greedy walks one sail to the
+    // south wind and never brings the second — it finishes on
+    // 46 of 56. Random acting wins 0/500.
+    wind: [
+      { dir: 0, str: 2 }, { dir: 0, str: 2 },
+      { dir: 4, str: 3 }, { dir: 4, str: 3 }, { dir: 4, str: 3 }, { dir: 4, str: 3 }, { dir: 4, str: 3 }, { dir: 4, str: 3 }, { dir: 4, str: 3 },
+      { dir: 4, str: 2 }, { dir: 4, str: 2 }, { dir: 4, str: 2 },
+    ],
+    gusts: [],
+    budget: 12, par: 9,
+  },
+  {
+    id: 5,
+    name: 'Crosswinds',
+    hint: 'The wind walks around the compass — east, then south-east, then south, then south-west, then west. A sail that sits still is left behind; both sails must keep walking with the wind.',
+    sails: [
+      { id: 's0', name: 'North Sail', drive: [{ stone: 0, ratio: 1 }], link: null },
+      { id: 's1', name: 'South Sail', drive: [{ stone: 1, ratio: 1 }], link: null },
+    ],
+    stones: [
+      { id: 'm0', name: 'Wheat Stone', grain: 'wheat', quota: 28, deadline: 10 },
+      { id: 'm1', name: 'Barley Stone', grain: 'barley', quota: 20, deadline: 10 },
+    ],
+    // Solver path (par 10): s0+ s0+ s0+ s0+ s1- s1- s1- s0+ s1+
+    // s0+ — the North Sail walks the wind around the compass
+    // (east to south to west) while the South Sail walks the
+    // other way to meet it; neither sail can sit still. (The
+    // first D5 sketch alternated east and west every turn — but
+    // both sails could park on one wind and grind both stones,
+    // and random acting flailed into a win 1/500. The walking
+    // wind forces movement, and random wins 0/500.) Greedy
+    // chases the wind with one sail and grinds no barley at all.
+    // Random acting wins 0/500.
+    wind: [
+      { dir: 2, str: 3 }, { dir: 2, str: 3 },
+      { dir: 3, str: 2 }, { dir: 3, str: 2 },
+      { dir: 4, str: 3 }, { dir: 4, str: 3 },
+      { dir: 5, str: 2 }, { dir: 5, str: 2 },
+      { dir: 6, str: 3 }, { dir: 6, str: 3 },
+      { dir: 7, str: 2 }, { dir: 7, str: 2 },
+      { dir: 0, str: 2 },
+    ],
+    gusts: [],
+    budget: 13, par: 10,
+  },
+  {
+    id: 6,
+    name: 'The Barley Rush',
+    hint: 'Barley is due at turn 7 and wheat at turn 11, and the wind walks around the compass. The West Sail splits its catch two parts wheat, one part barley — feed the stone that is due.',
+    sails: [
+      { id: 's0', name: 'North Sail', drive: [{ stone: 0, ratio: 1 }], link: null },
+      { id: 's1', name: 'East Sail', drive: [{ stone: 1, ratio: 1 }], link: null },
+      { id: 's2', name: 'West Sail', drive: [{ stone: 0, ratio: 2 }, { stone: 1, ratio: 1 }], link: null },
+    ],
+    stones: [
+      { id: 'm0', name: 'Wheat Stone', grain: 'wheat', quota: 32, deadline: 11 },
+      { id: 'm1', name: 'Barley Stone', grain: 'barley', quota: 28, deadline: 7 },
+    ],
+    // Solver path (par 11): s1+ s1+ s0- s1+ s1+ s0- s0- s2- s0+
+    // s2- s0+ — barley first (the East Sail walks east while the
+    // wind is there), then the North Sail walks west for the
+    // late wheat wind while the geared West Sail tops up both.
+    // The gear is load-bearing: a gear-blind plan loses on
+    // replay. Greedy fixates on the first sail and grinds no
+    // barley at all. Random acting wins 0/500.
+    wind: [
+      { dir: 2, str: 3 }, { dir: 2, str: 3 },
+      { dir: 3, str: 2 }, { dir: 3, str: 2 },
+      { dir: 4, str: 3 }, { dir: 4, str: 3 },
+      { dir: 5, str: 2 }, { dir: 5, str: 2 },
+      { dir: 6, str: 3 }, { dir: 6, str: 3 },
+      { dir: 7, str: 2 },
+      { dir: 0, str: 2 }, { dir: 0, str: 2 }, { dir: 0, str: 2 },
+    ],
+    gusts: [],
+    budget: 14, par: 11,
+  },
+  {
+    id: 7,
+    name: 'The Linked Pair',
+    hint: 'The South Sail is geared to the North Sail — angle one and the other follows. Two sails move for one turn, but they can never point different ways.',
+    sails: [
+      { id: 's0', name: 'North Sail', drive: [{ stone: 0, ratio: 1 }], link: null },
+      { id: 's1', name: 'South Sail', drive: [{ stone: 1, ratio: 1 }], link: { driver: 's0', ratio: 1 } },
+      { id: 's2', name: 'West Sail', drive: [{ stone: 1, ratio: 1 }], link: null },
+    ],
+    stones: [
+      { id: 'm0', name: 'Wheat Stone', grain: 'wheat', quota: 32, deadline: 12 },
+      { id: 'm1', name: 'Barley Stone', grain: 'barley', quota: 44, deadline: 12 },
+    ],
+    // Solver path (par 12): s0- s0- s0- s0- s2+ s2+ s0- s0- wait
+    // s2- s0- wait — the linked pair walks the wind together (one
+    // action moves two sails) while the free West Sail tops up
+    // the barley; the barley quota is only reachable because the
+    // pair grinds both stones at once.
+    // The link is load-bearing: the link-blind solver finds NO
+    // solution. Greedy finishes barley 10 sacks short (34 of
+    // 44). Random acting wins 0/500.
+    wind: [
+      { dir: 6, str: 2 }, { dir: 6, str: 2 },
+      { dir: 5, str: 1 }, { dir: 5, str: 1 },
+      { dir: 4, str: 2 }, { dir: 4, str: 2 },
+      { dir: 3, str: 1 }, { dir: 3, str: 1 },
+      { dir: 2, str: 2 }, { dir: 2, str: 2 },
+      { dir: 1, str: 1 }, { dir: 1, str: 1 },
+      { dir: 0, str: 1 }, { dir: 0, str: 1 }, { dir: 0, str: 1 },
+    ],
+    gusts: [],
+    budget: 15, par: 12,
+  },
+  {
+    id: 8,
+    name: 'Two Gears',
+    hint: 'Two sails split their catch between wheat and rye, mirrored — two parts to one stone, one part to the other. A shared sail feeds the stone that is due; the gear decides, not the wind.',
+    sails: [
+      { id: 's0', name: 'North Sail', drive: [{ stone: 0, ratio: 2 }, { stone: 1, ratio: 1 }], link: null },
+      { id: 's1', name: 'East Sail', drive: [{ stone: 1, ratio: 2 }, { stone: 0, ratio: 1 }], link: null },
+      { id: 's2', name: 'West Sail', drive: [{ stone: 1, ratio: 1 }], link: null },
+    ],
+    stones: [
+      { id: 'm0', name: 'Wheat Stone', grain: 'wheat', quota: 32, deadline: 13 },
+      { id: 'm1', name: 'Rye Stone', grain: 'rye', quota: 40, deadline: 13 },
+    ],
+    // Solver path (par 13): s0+ s1+ s0+ s0+ s1+ s1+ s0+ s1+ s0+
+    // s1+ s1+ s0+ s2- — the two geared sails trade the wind
+    // between them, one notch at a time: each feeds its majority
+    // stone while the minority share keeps the other stone
+    // alive, and the free West Sail closes the rye gap on the
+    // last turn. Both gears are load-bearing:
+    // a gear-blind plan loses on replay. Greedy finishes rye
+    // one sack short (39 of 40). Random acting wins 0/500.
+    wind: [
+      { dir: 1, str: 2 }, { dir: 1, str: 2 },
+      { dir: 2, str: 1 }, { dir: 2, str: 1 },
+      { dir: 3, str: 2 }, { dir: 3, str: 2 },
+      { dir: 4, str: 1 }, { dir: 4, str: 1 },
+      { dir: 5, str: 2 }, { dir: 5, str: 2 },
+      { dir: 6, str: 1 }, { dir: 6, str: 1 },
+      { dir: 7, str: 2 },
+      { dir: 0, str: 1 }, { dir: 0, str: 1 }, { dir: 0, str: 1 },
+    ],
+    gusts: [],
+    budget: 16, par: 13,
+  },
+  {
+    id: 9,
+    name: 'The Gust Line',
+    hint: 'The wind walks one notch every turn and pauses with a gust at turns 6, 10 and 14 — W, then E, then W again. A sail square to the wind on a gust turn catches double; anywhere else the wind is too weak to carry the day.',
+    sails: [
+      { id: 's0', name: 'North Sail', drive: [{ stone: 0, ratio: 1 }], link: null },
+      { id: 's1', name: 'East Sail', drive: [{ stone: 0, ratio: 1 }], link: null },
+      { id: 's2', name: 'West Sail', drive: [{ stone: 1, ratio: 1 }], link: null },
+    ],
+    stones: [
+      { id: 'm0', name: 'Wheat Stone', grain: 'wheat', quota: 40, deadline: 14 },
+      { id: 'm1', name: 'Rye Stone', grain: 'rye', quota: 28, deadline: 14 },
+    ],
+    // Solver path (par 14): s0+ s0+ s0+ s0+ s0+ s0+ s1+ s1+ s2+
+    // s2+ s2+ s2+ s2+ s2+ — the North Sail walks to the W gust
+    // (turn 6), the East Sail joins it for the E gust (turn 10),
+    // and the West Sail walks to the W gust (turn 14) for the
+    // rye. The gusts are load-bearing: the gust-blind solver
+    // finds NO solution — the weak walking wind alone cannot
+    // grind 40 wheat and 28 rye inside the budget. Greedy grinds the wheat and almost no
+    // rye (4 of 28). Random acting wins 0/500.
+    wind: [
+      { dir: 2, str: 1 }, { dir: 3, str: 1 }, { dir: 4, str: 1 }, { dir: 5, str: 1 },
+      { dir: 6, str: 1 }, { dir: 6, str: 3 },
+      { dir: 7, str: 1 }, { dir: 0, str: 1 }, { dir: 1, str: 1 }, { dir: 2, str: 3 },
+      { dir: 3, str: 1 }, { dir: 4, str: 1 }, { dir: 5, str: 1 }, { dir: 6, str: 3 },
+      { dir: 7, str: 1 }, { dir: 0, str: 1 }, { dir: 1, str: 1 },
+    ],
+    gusts: [{ turn: 6 }, { turn: 10 }, { turn: 14 }],
+    budget: 17, par: 14,
+  },
+  {
+    id: 10,
+    name: 'Three Orders',
+    hint: 'Three stones, three deadlines — wheat due at turn 10, barley at 13, rye at 15. One sail per stone, and the wind walks one notch every turn. Every turn is triage: which stone walks today?',
+    sails: [
+      { id: 's0', name: 'North Sail', drive: [{ stone: 0, ratio: 1 }], link: null },
+      { id: 's1', name: 'East Sail', drive: [{ stone: 1, ratio: 1 }], link: null },
+      { id: 's2', name: 'West Sail', drive: [{ stone: 2, ratio: 1 }], link: null },
+    ],
+    stones: [
+      { id: 'm0', name: 'Wheat Stone', grain: 'wheat', quota: 22, deadline: 10 },
+      { id: 'm1', name: 'Barley Stone', grain: 'barley', quota: 22, deadline: 13 },
+      { id: 'm2', name: 'Rye Stone', grain: 'rye', quota: 22, deadline: 15 },
+    ],
+    // Solver path (par 15): s0- s0- s0- s2- s0+ s0+ s0+ s2+ s1+
+    // s1+ s1+ s2- s2- s0+ s2+ — wheat first (the North Sail walks
+    // west for the early winds, wheat due turn 10), then the
+    // rye sail, then the barley sail for the late winds. The
+    // gust at turn 8 is load-bearing: the gust-blind solver
+    // finds NO solution. Greedy chases the walking wind and grinds only
+    // 5 wheat of 22. Random acting wins 0/500.
+    wind: [
+      { dir: 2, str: 1 }, { dir: 3, str: 1 }, { dir: 4, str: 1 }, { dir: 5, str: 1 },
+      { dir: 6, str: 1 }, { dir: 7, str: 1 }, { dir: 0, str: 1 }, { dir: 0, str: 3 },
+      { dir: 1, str: 1 }, { dir: 2, str: 1 }, { dir: 3, str: 1 }, { dir: 4, str: 1 },
+      { dir: 5, str: 1 }, { dir: 6, str: 1 }, { dir: 7, str: 1 }, { dir: 0, str: 1 },
+      { dir: 1, str: 1 }, { dir: 2, str: 1 },
+    ],
+    gusts: [{ turn: 8 }], budget: 18, par: 15,
+  },
+  {
+    id: 11,
+    name: 'The Counterweight',
+    hint: 'The South Sail counter-rotates to the North Sail — angle one and the other turns the other way. The pair can never both be square except on a north or south wind. Every other wind is a choice: wheat or barley?',
+    sails: [
+      { id: 's0', name: 'North Sail', drive: [{ stone: 0, ratio: 1 }], link: null },
+      { id: 's1', name: 'South Sail', drive: [{ stone: 1, ratio: 1 }], link: { driver: 's0', ratio: -1 } },
+      { id: 's2', name: 'West Sail', drive: [{ stone: 0, ratio: 2 }, { stone: 2, ratio: 1 }], link: null },
+    ],
+    stones: [
+      { id: 'm0', name: 'Wheat Stone', grain: 'wheat', quota: 28, deadline: 16 },
+      { id: 'm1', name: 'Barley Stone', grain: 'barley', quota: 20, deadline: 12 },
+      { id: 'm2', name: 'Rye Stone', grain: 'rye', quota: 19, deadline: 17 },
+    ],
+    // Solver path (par 16): s0+ s0+ s2+ s0+ s2+ s0+ s2+ s0+ s2+
+    // s0- s2+ s0- s2+ s0+ s2+ s0+ — the driver and the West Sail
+    // alternate: every driver step swings the counterweight
+    // between the wheat wind and the barley wind, and the West
+    // Sail keeps the rye stone fed one-third at a time. The rye
+    // stone is the crux: it is fed only by the West Sail's
+    // one-third share, and 19 sacks is exactly the capacity of
+    // the day (20 is unwinnable). Gear-blind and gust-blind
+    // solvers find NO solution; the link-blind plan dies on
+    // replay. Greedy grinds the wheat and barley and only 10
+    // rye. Random acting wins 0/500.
+    wind: [
+      { dir: 0, str: 2 }, { dir: 0, str: 2 },
+      { dir: 1, str: 2 }, { dir: 1, str: 2 },
+      { dir: 2, str: 2 }, { dir: 2, str: 2 },
+      { dir: 3, str: 2 }, { dir: 3, str: 2 },
+      { dir: 4, str: 3 },
+      { dir: 4, str: 2 },
+      { dir: 5, str: 2 }, { dir: 5, str: 2 },
+      { dir: 6, str: 2 }, { dir: 6, str: 2 },
+      { dir: 7, str: 2 }, { dir: 7, str: 2 },
+      { dir: 0, str: 2 }, { dir: 0, str: 2 },
+      { dir: 1, str: 2 },
+    ],
+    gusts: [{ turn: 9 }], budget: 19, par: 16,
+  },
+  {
+    id: 12,
+    name: 'The Dawn Gale',
+    hint: 'The last day. A 2:1 gear, a linked pair, three gusts, three orders — and a wind that walks one notch every turn and pauses with a gust at turns 5, 11 and 15. Everything the mill taught you, at once.',
+    sails: [
+      { id: 's0', name: 'North Sail', drive: [{ stone: 0, ratio: 2 }, { stone: 1, ratio: 1 }], link: null },
+      { id: 's1', name: 'East Sail', drive: [{ stone: 1, ratio: 1 }], link: { driver: 's0', ratio: 1 } },
+      { id: 's2', name: 'West Sail', drive: [{ stone: 2, ratio: 1 }], link: null },
+    ],
+    stones: [
+      { id: 'm0', name: 'Wheat Stone', grain: 'wheat', quota: 34, deadline: 14 },
+      { id: 'm1', name: 'Barley Stone', grain: 'barley', quota: 24, deadline: 17 },
+      { id: 'm2', name: 'Rye Stone', grain: 'rye', quota: 24, deadline: 17 },
+    ],
+    // Solver path (par 17): s0+ s0- s0- s0- s2- s0+ s0+ s0+ s0+
+    // s0+ s0+ s0+ s0+ s0+ s2+ s2+ s0+ — the linked pair walks the
+    // gust winds together (W at turn 5, S at turn 11, N at turn
+    // 15) while the West Sail closes the rye order late. The
+    // wheat quota (34, due 14) is the binding order; the rye
+    // stone caps at 24 (30 is unwinnable). The gear is load-bearing
+    // (the gear-blind plan loses on replay, wheat 26 of 34)
+    // and the gusts are load-bearing (the gust-blind solver
+    // finds NO solution). The link-blind plan clears at par —
+    // the link helps here, it does not constrain. Greedy
+    // finishes wheat 20 of 34 and rye 13 of 24. Random acting
+    // wins 0/500.
+    wind: [
+      { dir: 2, str: 1 }, { dir: 3, str: 1 }, { dir: 4, str: 1 }, { dir: 5, str: 1 },
+      { dir: 6, str: 3 },
+      { dir: 7, str: 1 }, { dir: 0, str: 1 }, { dir: 1, str: 1 }, { dir: 2, str: 1 },
+      { dir: 3, str: 1 }, { dir: 4, str: 3 },
+      { dir: 5, str: 1 }, { dir: 6, str: 1 }, { dir: 7, str: 1 }, { dir: 0, str: 3 },
+      { dir: 1, str: 1 }, { dir: 2, str: 1 }, { dir: 3, str: 1 }, { dir: 4, str: 1 },
+      { dir: 5, str: 1 },
+    ],
+    gusts: [{ turn: 5 }, { turn: 11 }, { turn: 15 }],
+    budget: 20, par: 17,
   },
 ];
 
