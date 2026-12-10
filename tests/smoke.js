@@ -1,4 +1,4 @@
-// Galehouse v0.1.0 — smoke tests for the pure sim (physics.js).
+// Galehouse v0.2.0 — smoke tests for the pure sim (physics.js).
 // Run: node tests/smoke.js
 import {
   VERSION, NOTCHES, DIRS, LEVELS, levelById, createRun, startRun, act, solve,
@@ -15,8 +15,8 @@ function check(name, cond, extra) {
 }
 
 console.log('smoke: Galehouse ' + VERSION);
-check('version is 0.1.0', VERSION === '0.1.0', VERSION);
-check('3 levels defined', LEVELS.length === 3);
+check('version is 0.2.0', VERSION === '0.2.0', VERSION);
+check('12 levels defined', LEVELS.length === 12);
 check('eight compass notches around the rotor', NOTCHES === 8 && DIRS.length === 8);
 check('wind directions are the 8 compass points', DIRS.join(',') === 'N,NE,E,SE,S,SW,W,NW');
 
@@ -64,19 +64,19 @@ for (const level of LEVELS) {
       `score=${replay.score}`);
   }
 }
-check('solver pars are non-decreasing (6, 6, 8 — the tutorial pair shares par 6)',
-  pars.length === 3 && pars.every((p, i) => i === 0 || p >= pars[i - 1]), pars.join(','));
-check('solver pars are strictly increasing from D3 on (8 > 6)',
-  pars.length === 3 && pars[2] > pars[1], pars.join(','));
-check('solver pars are the recorded pars 6, 6, 8',
-  pars.join(',') === '6,6,8', pars.join(','));
-check('scores at par are D1 1450, D2 1750, D3 1750', (() => {
+check('solver pars are non-decreasing (6, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17 — the tutorial pair shares par 6)',
+  pars.length === 12 && pars.every((p, i) => i === 0 || p >= pars[i - 1]), pars.join(','));
+check('solver pars are strictly increasing from D3 on',
+  pars.length === 12 && pars.slice(2).every((p, i) => i === 0 || p > pars.slice(2)[i - 1]), pars.join(','));
+check('solver pars are the recorded pars 6,6,8,9,10,11,12,13,14,15,16,17',
+  pars.join(',') === '6,6,8,9,10,11,12,13,14,15,16,17', pars.join(','));
+check('scores at par are 1450,1750,1750,1450,1750,1750,1750,1750,1750,2050,2050,2050 (1000 + 300*orders + 50*3)', (() => {
   const scores = LEVELS.map((l) => {
     const run = startRun(l.id);
     for (const a of solve(l).path) act(run, a);
     return run.score;
   });
-  return scores.join(',') === '1450,1750,1750';
+  return scores.join(',') === '1450,1750,1750,1450,1750,1750,1750,1750,1750,2050,2050,2050';
 })(), LEVELS.map((l) => {
   const run = startRun(l.id);
   for (const a of solve(l).path) act(run, a);
@@ -336,33 +336,48 @@ check('scores at par are D1 1450, D2 1750, D3 1750', (() => {
 }
 
 // --- depth systems: gears, gusts and linkage are defined + unit-tested -------
-// M1 plants the seeds; M4 makes them load-bearing. No M1 level has a
-// linked sail (the "?" slot in the UI); D3 has the first gear and
-// the first gust.
+// M1 planted the seeds; M2 plants them in the levels (gear links, gust
+// windows, grain types). M4 makes them load-bearing across the board;
+// the load-bearing levels below are already proven here.
 {
-  check('systems: no M1 level has a linked sail (linkage is a locked "?" slot)',
-    LEVELS.every((l) => countLinks(l) === 0), LEVELS.map((l) => `${l.id}:${countLinks(l)}`).join(' '));
-  check('systems: the geared level is exactly D3',
-    LEVELS.filter((l) => countGears(l) > 0).map((l) => l.id).join(',') === '3',
+  check('systems: the geared levels are exactly D3, D6, D8, D11, D12',
+    LEVELS.filter((l) => countGears(l) > 0).map((l) => l.id).join(',') === '3,6,8,11,12',
     LEVELS.map((l) => `${l.id}:${countGears(l)}`).join(' '));
-  check('systems: the gust level is exactly D3, gust at turn 5',
-    LEVELS.filter((l) => countGusts(l) > 0).map((l) => l.id).join(',') === '3' &&
-    levelById(3).gusts[0].turn === 5,
+  check('systems: the gust levels are exactly D3, D9, D10, D11, D12',
+    LEVELS.filter((l) => countGusts(l) > 0).map((l) => l.id).join(',') === '3,9,10,11,12',
     LEVELS.map((l) => `${l.id}:${JSON.stringify(l.gusts)}`).join(' '));
-  check('systems: the gust-blind solver still clears D3 at par (the gust is not load-bearing at M1)',
-    solve(levelById(3), { ignoreGusts: true }) !== null &&
-    solve(levelById(3), { ignoreGusts: true }).turns === 8,
-    JSON.stringify(solve(levelById(3), { ignoreGusts: true })));
-  check('systems: the gust-blind solver still clears every M1 level at par',
-    LEVELS.every((l) => {
-      const s = solve(l, { ignoreGusts: true });
-      return s !== null && s.turns === l.par;
+  check('systems: the gust turns are D3:5, D9:6/10/14, D10:8, D11:9, D12:5/11/15',
+    JSON.stringify(levelById(3).gusts) === JSON.stringify([{ turn: 5 }]) &&
+    JSON.stringify(levelById(9).gusts) === JSON.stringify([{ turn: 6 }, { turn: 10 }, { turn: 14 }]) &&
+    JSON.stringify(levelById(10).gusts) === JSON.stringify([{ turn: 8 }]) &&
+    JSON.stringify(levelById(11).gusts) === JSON.stringify([{ turn: 9 }]) &&
+    JSON.stringify(levelById(12).gusts) === JSON.stringify([{ turn: 5 }, { turn: 11 }, { turn: 15 }]));
+  check('systems: the linked levels are exactly D7, D11, D12',
+    LEVELS.filter((l) => countLinks(l) > 0).map((l) => l.id).join(',') === '7,11,12',
+    LEVELS.map((l) => `${l.id}:${countLinks(l)}`).join(' '));
+  check('systems: D7 links s1 to s0 at +1, D11 at -1, D12 at +1',
+    levelById(7).sails[1].link.driver === 's0' && levelById(7).sails[1].link.ratio === 1 &&
+    levelById(11).sails[1].link.driver === 's0' && levelById(11).sails[1].link.ratio === -1 &&
+    levelById(12).sails[1].link.driver === 's0' && levelById(12).sails[1].link.ratio === 1);
+  check('systems: the gust-blind solver finds NO solution on the gust-load-bearing days (9, 10, 11, 12)',
+    [9, 10, 11, 12].every((id) => solve(levelById(id), { ignoreGusts: true }) === null),
+    [9, 10, 11, 12].map((id) => `${id}:${JSON.stringify(solve(levelById(id), { ignoreGusts: true }))}`).join(' '));
+  check('systems: the gust-blind solver still clears the other days at par',
+    [1, 2, 3, 4, 5, 6, 7, 8].every((id) => {
+      const s = solve(levelById(id), { ignoreGusts: true });
+      return s !== null && s.turns === levelById(id).par;
     }));
-  check('systems: the link-blind solver still clears every M1 level at par (no links yet)',
-    LEVELS.every((l) => {
-      const s = solve(l, { ignoreLinks: true });
-      return s !== null && s.turns === l.par;
+  check('systems: the link-blind solver finds NO solution on D7 (the link carries both stones)',
+    solve(levelById(7), { ignoreLinks: true }) === null,
+    JSON.stringify(solve(levelById(7), { ignoreLinks: true })));
+  check('systems: the link-blind solver still clears the linkless days at par',
+    [1, 2, 3, 4, 5, 6, 8, 9, 10].every((id) => {
+      const s = solve(levelById(id), { ignoreLinks: true });
+      return s !== null && s.turns === levelById(id).par;
     }));
+  check('systems: the gear-blind solver finds NO solution on D11 (no gear, no rye)',
+    solve(levelById(11), { ignoreGears: true }) === null,
+    JSON.stringify(solve(levelById(11), { ignoreGears: true })));
 }
 
 // --- gusts: a square sail catches double on a gust turn ----------------------

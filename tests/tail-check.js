@@ -210,7 +210,7 @@ try {
   await shot(mill2, 'mill2-1280x720.png');
   await mill2.close();
   const unlock = await fresh(`http://127.0.0.1:${port}/?unlock=1`);
-  check('deep link ?unlock=1 unlocks all 3 days', await unlock.evaluate(() => window.__galehouse.save.unlocked === 3));
+  check('deep link ?unlock=1 unlocks all 12 days', await unlock.evaluate(() => window.__galehouse.save.unlocked === 12));
   await unlock.evaluate(() => window.__galehouse.startLevel(3));
   check('day 3 shows 3 sails, 2 order cards and the shared gear', await unlock.evaluate(() => {
     const dials = document.querySelectorAll('#sail-dials .sail-dial').length;
@@ -219,6 +219,16 @@ try {
     return dials === 3 && cards === 2 && gear.includes('North Sail') && gear.includes('Wheat Stone 2');
   }), await unlock.evaluate(() => JSON.stringify({ dials: document.querySelectorAll('#sail-dials .sail-dial').length, gear: document.getElementById('gear-line').textContent })));
   await shot(unlock, 'mill3-1280x720.png');
+  await unlock.evaluate(() => window.__galehouse.startLevel(12));
+  check('day 12 opens by deep link: 3 sails, 3 order cards, gear + link readouts', await unlock.evaluate(() => {
+    const dials = document.querySelectorAll('#sail-dials .sail-dial').length;
+    const cards = document.querySelectorAll('#orders .order-card').length;
+    const gear = document.getElementById('gear-line').textContent;
+    const i = window.__galehouse.info();
+    return dials === 3 && cards === 3 && i.levelId === 12 &&
+      gear.includes('Wheat Stone 2') && gear.includes('linked to');
+  }));
+  await shot(unlock, 'mill12-1280x720.png');
   await unlock.close();
 
   // Accessibility toggles: apply + persist (via the menu settings).

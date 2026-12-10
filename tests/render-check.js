@@ -274,11 +274,11 @@ try {
   check('menu shows the version, no engine text', await page.evaluate(() => {
     const v = document.querySelector('#menu-version').textContent;
     const body = document.body.innerText;
-    return v.includes('v0.1.0') && !body.includes('Three.js') && !body.includes('0.160.0');
+    return v.includes('v0.2.0') && !body.includes('Three.js') && !body.includes('0.160.0');
   }));
-  check('menu lists 3 days in the day select', await page.evaluate(() => {
+  check('menu lists 12 days in the day select', await page.evaluate(() => {
     document.querySelector('#btn-levels').click();
-    return document.querySelectorAll('#level-grid .level-card').length === 3;
+    return document.querySelectorAll('#level-grid .level-card').length === 12;
   }));
   await waitStable(page, '#btn-levels-back');
   await page.click('#btn-levels-back');
@@ -589,7 +589,7 @@ try {
     document.querySelectorAll('#orders .order-card').length === 2));
   check('day 3 marks its gust turn on the wind-rose', await day3.evaluate(() =>
     document.getElementById('chip-gusts').textContent.includes('Gusts: 1 today')));
-  check('the link slot reads as locked until Day 4', await day3.evaluate(() =>
+  check('the link slot reads as locked on day 3 (no links yet — the first link is Day 7)', await day3.evaluate(() =>
     document.getElementById('chip-links').textContent.includes('locked')));
   const sol3 = await day3.evaluate(() => window.__galehouse.solution(3));
   check('day 3 has a solver path at par 8', sol3 && sol3.turns === 8 && sol3.path.length === 8);
@@ -646,6 +646,52 @@ try {
   }));
   await shot(day2, 'orders-day2-1280x720.png');
   await day2.close();
+
+  // --- the dawn gale: day 12 (link + gears + gusts + three orders) ---------
+  // No in-page solve here — the Node bot harness certifies par 17
+  // (the BFS takes ~10s in Node and far longer under swiftshader).
+  // This section proves the late board loads and plays by tap.
+  const day12 = await fresh(`http://127.0.0.1:${port}/?mill=12&unlock=1`);
+  await day12.waitForFunction(() => window.__galehouse.state.phase === 'playing', null, { timeout: 90000 });
+  await day12.waitForFunction(() => window.__galehouse.info().levelId === 12, null, { timeout: 15000 });
+  check('day 12 shows 3 sail dials and 3 order cards', await day12.evaluate(() =>
+    document.querySelectorAll('#sail-dials .sail-dial').length === 3 &&
+    document.querySelectorAll('#orders .order-card').length === 3));
+  check('day 12 shows one link and three gusts in the chips', await day12.evaluate(() =>
+    document.getElementById('chip-links').textContent.includes('Links: 1') &&
+    document.getElementById('chip-gusts').textContent.includes('Gusts: 3 today')));
+  check('day 12 labels the coming wind with its turn (T1)', await day12.evaluate(() =>
+    document.getElementById('wind-turn').textContent === 'T1'));
+  // The day-intro banner shows for 6s from the level start; under
+  // swiftshader the first frame blocks the main thread for longer
+  // than that, so the banner has already hidden itself by the time
+  // this section runs. Restart the (now warm) level first — the
+  // restart re-shows the banner at once, and the check then reads
+  // it inside its window.
+  await day12.evaluate(() => window.__galehouse.startLevel(12));
+  check('the day-intro banner shows above the dials and never covers the wind-rose', await day12.evaluate(() => {
+    const intro = document.getElementById('intro');
+    const next = document.getElementById('wind-next');
+    if (!intro || !intro.classList.contains('show') || !next) return false;
+    const a = intro.getBoundingClientRect();
+    const b = next.getBoundingClientRect();
+    const overlap = !(a.bottom <= b.top || a.top >= b.bottom || a.right <= b.left || a.left >= b.right);
+    return !overlap;
+  }));
+  check('angling the linked sail on day 12 is denied as locked and costs no turn', await day12.evaluate(() => {
+    const ok = window.__galehouse.angle('s1', 1);
+    const i = window.__galehouse.info();
+    return ok === false && i.deniedReason === 'locked' && i.turn === 0;
+  }));
+  check('the intro banner hides on the first action', await day12.evaluate(() => {
+    window.__galehouse.angle('s0', 1);
+    return !document.getElementById('intro').classList.contains('show');
+  }));
+  await day12.waitForFunction(() => window.__galehouse.info().turn === 1, null, { timeout: 15000 });
+  check('a hook angle on day 12 spends the turn', await day12.evaluate(() =>
+    window.__galehouse.info().turn === 1));
+  await shot(day12, 'gale-day12-1280x720.png');
+  await day12.close();
 
   console.log(`\nrender-check: ${passed} passed, ${failed} failed; ${errors.length} console/page errors`);
   if (errors.length) console.error(errors.join('\n'));

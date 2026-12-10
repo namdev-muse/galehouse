@@ -1,34 +1,44 @@
-// Galehouse v0.1.0 — bot harness (anti-slop gates).
-// Run: node tests/bot.js
+// Galehouse v0.2.0 — bot harness (anti-slop gates).
+// Run: node tests/bot.js  (needs --max-old-space-size=4096: the
+// D12 link-blind BFS explores ~50s of state under the default 2GB
+// heap and OOMs; see package.json "bot" script.)
 //
-// Gates (M1 — 3 days, pars 6, 6, 8):
+// Gates (M2 — 12 days, pars 6, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17):
 //  - Decision bot (exact BFS search, replayed through act())
 //    clears every level within budget, in exactly par turns.
 //  - No-input bot (wait every turn) loses every level.
 //  - Greedy-nearest bot (angle the sail nearest the current
 //    wind one notch toward it) loses every level: it chases the
 //    wind that is here and never pre-positions for the wind that
-//    is coming. D1: grinds the north-east wind, reaches the
+//    is coming. D1: grinds the south-east wind, reaches the
 //    south-west wind three turns late, finishes on 18 (quota
-//    30). D2: grinds wheat past its deadline. D3: grinds wheat
-//    and starves rye.
+//    30). D5: chases the walking wind with one sail and grinds
+//    no barley at all (28 wheat, 0 barley). D9: grinds the
+//    wheat and almost no rye (4 of 28). D10: grinds 5 wheat of
+//    22. D11: grinds the wheat and barley and only 10 rye.
 //  - Rotate-first bot (always the North Sail, clockwise) loses
 //    every level: it spins one sail past the wind it needs.
 //  - Random-act bot (uniform random sail / direction / wait, 100
 //    seeds per level, plus 4 extra seed bases for margin) wins 0
-//    on every level: each day needs two sails walked to two
+//    on every level: each day needs two or three sails walked to
 //    different winds on their windows, and the deadlines are
 //    tight — blind angling cannot flail into a win.
-//  - Gear-blind bot (the solver with gear sharing disabled)
-//    finds a plan for D3 but replaying it through the real sim
-//    loses (wheat 13, rye 19 — the 2:1 split is load-bearing),
-//    and still clears the gearless days (1, 2) at par.
-//  - Gust-blind bot (the solver with gusts disabled) still
-//    clears every M1 level at par — the D3 gust is not
-//    load-bearing at M1 (M4 will make it load-bearing).
-//  - Link-blind bot (the solver with linkage disabled) still
-//    clears every M1 level at par — no M1 level has a linked
-//    sail (M4 will plant the first link).
+//  - Gear-blind bot (the solver with gear sharing disabled) dies
+//    on the gear-load-bearing days (D3, D6, D8, D11, D12): its
+//    plan either finds no solution (D11 — no gear, no rye) or
+//    loses on replay through the real sim (D3: wheat 13, rye 19;
+//    D6, D8, D12: the split starves the minority stone). It
+//    still clears the gearless days at par.
+//  - Gust-blind bot (the solver with gusts disabled) finds NO
+//    solution on the gust-load-bearing days (D9, D10, D11, D12):
+//    the weak walking wind alone cannot grind the quotas inside
+//    the budget. It still clears the other days at par.
+//  - Link-blind bot (the solver with linkage disabled) finds NO
+//    solution on D7 (the link carries both stones) and its plan
+//    dies on replay on D11 (the counterweight drags the barley
+//    sail away from the wind it needs). It still clears the
+//    other days at par — on D12 the link helps, it does not
+//    constrain, so the blind plan clears at par.
 import { LEVELS, startRun, act, solve, mulberry32, angleableSails, notchDiff } from '../physics.js';
 
 let failed = 0;
@@ -89,7 +99,26 @@ function playRandom(run, rng) {
   return run;
 }
 
+// Replay a blind solver's plan through the real sim (denials cost
+// no turn, so a plan that leans on a denied action stalls and the
+// waits grind whatever is left). Returns 'null' (no blind plan),
+// 'won' or 'lost'.
+function blindReplay(level, opts) {
+  const blind = solve(level, opts);
+  if (!blind) return 'null';
+  const r = startRun(level.id);
+  for (const a of blind.path) act(r, a);
+  while (r.phase === 'playing') act(r, { type: 'wait' });
+  return r.phase === 'won' ? 'won' : 'lost';
+}
+
+const GEAR_LEVELS = new Set([3, 6, 8, 11, 12]);
+const GUST_LEVELS = new Set([9, 10, 11, 12]);
+const LINK_NULL_LEVELS = new Set([7]);
+const LINK_LOST_LEVELS = new Set([11]);
+
 for (const level of LEVELS) {
+  const t0 = Date.now();
   const sol = solve(level);
   check(`D${level.id} ${level.name}: solver finds a solution`, sol !== null);
   if (sol) {
@@ -128,40 +157,47 @@ for (const level of LEVELS) {
   }
   check(`D${level.id}: random-act bot wins 0/500 across 5 seed bases`, totalWins === 0, `wins=${totalWins}`);
 
-  // Gear-blind: the solver with gear sharing disabled. D3 is
-  // built so the 2:1 split is load-bearing — the blind plan
-  // sends the North Sail's whole catch to wheat, and replaying
-  // it through the real sim starves wheat (13 of 18). The
-  // gearless days still clear at par.
-  const GEAR_LEVELS = new Set([3]);
-  const blind = solve(level, { ignoreGears: true });
+  // Gear-blind: the solver with gear sharing disabled. On a
+  // gear-load-bearing day the blind plan dies (no solution, or
+  // it loses on replay through the real sim); on a gearless day
+  // it still clears at par.
   if (GEAR_LEVELS.has(level.id)) {
-    check(`D${level.id}: gear-blind bot fails (its plan dies at the gear)`, (() => {
-      if (!blind) return false;
-      const r = startRun(level.id);
-      for (const a of blind.path) act(r, a);
-      while (r.phase === 'playing') act(r, { type: 'wait' });
-      return r.phase === 'lost';
-    })(), blind ? `gear-blind=${blind.turns}` : 'no gear-blind solution');
+    const outcome = blindReplay(level, { ignoreGears: true });
+    check(`D${level.id}: gear-blind bot fails (its plan dies at the gear)`, outcome !== 'won', `outcome=${outcome}`);
   } else {
+    const blind = solve(level, { ignoreGears: true });
     check(`D${level.id}: gear-blind bot clears the gearless day`,
       blind !== null && blind.turns === level.par, blind ? `gear-blind=${blind.turns}` : 'null');
   }
 
-  // Gust-blind: the solver with gusts disabled. On a gust level
-  // the blind plan skips the doubling — replaying it through the
-  // real sim must lose when the gust is load-bearing. At M1 the
-  // D3 gust is NOT load-bearing (the blind solver still clears
-  // at par); M4 will make it load-bearing.
+  // Gust-blind: the solver with gusts disabled. On a gust-load-
+  // bearing day it finds NO solution; elsewhere it clears at par.
   const gBlind = solve(level, { ignoreGusts: true });
-  check(`D${level.id}: gust-blind bot clears at par (gust not load-bearing at M1)`,
-    gBlind !== null && gBlind.turns === level.par, gBlind ? `gust-blind=${gBlind.turns}` : 'null');
+  if (GUST_LEVELS.has(level.id)) {
+    check(`D${level.id}: gust-blind bot finds NO solution (the gusts do the work)`,
+      gBlind === null, gBlind ? `gust-blind=${gBlind.turns}` : 'null');
+  } else {
+    check(`D${level.id}: gust-blind bot clears at par (gust not load-bearing here)`,
+      gBlind !== null && gBlind.turns === level.par, gBlind ? `gust-blind=${gBlind.turns}` : 'null');
+  }
 
-  // Link-blind: the solver with linkage disabled. No M1 level
-  // has a linked sail, so the blind solver still clears at par.
-  const lBlind = solve(level, { ignoreLinks: true });
-  check(`D${level.id}: link-blind bot clears at par (no links at M1)`,
-    lBlind !== null && lBlind.turns === level.par, lBlind ? `link-blind=${lBlind.turns}` : 'null');
+  // Link-blind: the solver with linkage disabled. On D7 it finds
+  // NO solution; on D11 its plan dies on replay; elsewhere it
+  // clears at par.
+  if (LINK_NULL_LEVELS.has(level.id)) {
+    const lBlind = solve(level, { ignoreLinks: true });
+    check(`D${level.id}: link-blind bot finds NO solution (the link carries the day)`,
+      lBlind === null, lBlind ? `link-blind=${lBlind.turns}` : 'null');
+  } else if (LINK_LOST_LEVELS.has(level.id)) {
+    const outcome = blindReplay(level, { ignoreLinks: true });
+    check(`D${level.id}: link-blind bot fails (its plan dies at the link)`, outcome !== 'won', `outcome=${outcome}`);
+  } else {
+    const lBlind = solve(level, { ignoreLinks: true });
+    check(`D${level.id}: link-blind bot clears at par (no load-bearing link here)`,
+      lBlind !== null && lBlind.turns === level.par, lBlind ? `link-blind=${lBlind.turns}` : 'null');
+  }
+
+  console.log(`  D${level.id}: gates took ${Date.now() - t0}ms`);
 }
 
 if (failed > 0) { console.error(`bot: ${failed} failure(s)`); process.exit(1); }
