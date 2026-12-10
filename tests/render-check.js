@@ -29,7 +29,10 @@
 //     order card pops in the HUD; waiting into a gust turn fires
 //     the gust bundle (streak + pop) exactly as angling into it
 //     does; a late loss is titled stale and gets its own sting,
-//     and every loss lands with a hit-stop
+//     and every loss lands with a hit-stop. Pops live as long as
+//     they are shown: each pop's rise animation runs for its full
+//     lifetime (the gust pop 3.6s), so a slow observer still sees
+//     it; a late loss names the stones still short.
 //   - M1 feel & juice: a turn that grinds nothing says so (pop +
 //     toast + soft falling tone); hovering a dial lights its 3D
 //     sail and hovering a sail lights its dial; an order one
@@ -379,6 +382,10 @@ try {
   check('the grind pulse reads right after the turn', await page.evaluate(() => window.__galehouse.feel().grindPulse > 0));
   check('the HUD score pops with the grind pulse', await page.evaluate(() =>
     document.getElementById('hud-score').style.transform.includes('scale')));
+  check('the sacks pop lives as long as it is shown (2.4s animation)', await page.evaluate(() => {
+    const pop = [...document.querySelectorAll('.pop.good')].find((el) => el.textContent.includes('sacks'));
+    return pop && getComputedStyle(pop).animationDuration === '2.4s';
+  }));
   await page.waitForTimeout(900);
   await shot(page, 'play-d1-1280x720.png');
   await clickDial('s1', -1, 4);
@@ -539,7 +546,7 @@ try {
     const i = window.__galehouse.info();
     const reason = document.getElementById('gameover-reason').textContent;
     const title = document.getElementById('gameover-title').textContent;
-    return i.phase === 'gameover' && i.run && i.run.phase === 'lost' && i.failReason === 'late' && reason.includes('deadline') && title.includes('stale');
+    return i.phase === 'gameover' && i.run && i.run.phase === 'lost' && i.failReason === 'late' && reason.includes('deadline') && title.includes('stale') && reason.includes('Great Stone');
   }));
   // The sun eases over ~17 frames; under swiftshader a frame can
   // take seconds, so give it a minute (a real browser does it in <1s).
@@ -666,7 +673,9 @@ try {
   await gustDay.waitForFunction(() => window.__galehouse.info().turn === 5, null, { timeout: 15000 });
   check('waiting into the gust turn fires the gust bundle (streak + pop)', await gustDay.evaluate(() => {
     const f = window.__galehouse.feel().feedback;
-    return f.gust >= 1 && f.wait >= 1 && document.body.innerText.includes('Gust!');
+    const pop = [...document.querySelectorAll('.pop')].find((el) => el.textContent.includes('Gust!'));
+    return f.gust >= 1 && f.wait >= 1 && document.body.innerText.includes('Gust!') &&
+      pop && getComputedStyle(pop).animationDuration === '3.6s';
   }));
   await gustDay.close();
 
