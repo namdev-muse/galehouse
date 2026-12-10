@@ -1,4 +1,4 @@
-// Galehouse v0.4.0 — headless browser render check.
+// Galehouse v0.5.0 — headless browser render check.
 // Serves the game dir over local HTTP, loads it in a headless
 // browser, and asserts the M1 build by hook and by eye:
 //   - the menu renders over a LIVE demo (the demo mill replays
@@ -275,6 +275,17 @@ try {
     errors.push(`console: ${msg.text()}`);
   });
   page.on('pageerror', (err) => errors.push(`pageerror: ${String(err)}`));
+  // M5: seed a v0.4.0-shaped save before the page loads — an
+  // existing save must still load after the graphics pass (same
+  // key, same shape, no version field). Day 1 best 1450 / Rank S,
+  // days 1-3 unlocked.
+  await page.addInitScript(() => {
+    localStorage.setItem('galehouse-save-v1', JSON.stringify({
+      unlocked: 3,
+      best: { 1: { score: 1450, rank: 'S', turn: 6 } },
+      settings: {},
+    }));
+  });
 
   await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'commit', timeout: 90000 });
   await page.waitForFunction(() => window.__galehouse, null, { timeout: 60000 });
@@ -287,10 +298,25 @@ try {
     const play = document.querySelector('#btn-play');
     return h1 && h1.textContent.trim() === 'GALEHOUSE' && play && play.textContent.trim() === 'Play';
   }));
-  check('menu shows the version, no engine text', await page.evaluate(() => {
-    const v = document.querySelector('#menu-version').textContent;
+  check('menu shows no dev text (no version, no engine name)', await page.evaluate(() => {
     const body = document.body.innerText;
-    return v.includes('v0.4.0') && !body.includes('Three.js') && !body.includes('0.160.0');
+    return !body.includes('v0.5.0') && !body.includes('Three.js') && !body.includes('0.160.0') &&
+      !document.querySelector('#menu-version');
+  }));
+  check('an existing v0.4.0 save still loads (best + unlocks survive)', await page.evaluate(() => {
+    const s = window.__galehouse.save;
+    const menu = document.getElementById('menu-best').textContent;
+    return s.best['1'] && s.best['1'].score === 1450 && s.best['1'].rank === 'S' &&
+      s.unlocked === 3 && menu.includes('1 of 12 days ground');
+  }));
+  check('the menu panel leaves the live mill visible (showpiece, not a slab)', await page.evaluate(() => {
+    const overlay = document.getElementById('screen-menu');
+    const panel = overlay.querySelector('.panel-menu');
+    const bg = getComputedStyle(overlay).backgroundColor;
+    const m = bg.match(/rgba?\(([^)]+)\)/);
+    const alpha = m ? Number(m[1].split(',')[3] ?? 1) : 1;
+    const pw = panel.getBoundingClientRect().width;
+    return alpha <= 0.3 && pw <= 600;
   }));
   check('menu lists 12 days in the day select', await page.evaluate(() => {
     document.querySelector('#btn-levels').click();
@@ -317,6 +343,15 @@ try {
   check('Play starts day 1 with the HUD', await page.evaluate(() => {
     const i = window.__galehouse.info();
     return i.levelId === 1 && i.turn === 0 && !document.getElementById('hud').classList.contains('hidden');
+  }));
+  check('M5: every visible surface carries an authored texture (no flat materials)', await page.evaluate(() => {
+    const m = window.__galehouse.materials();
+    return m.stone && m.weave && m.timber && m.cliff && m.burlap && m.sea && m.glow &&
+      m.towerTextured && m.sailTextured && m.seaTextured;
+  }));
+  check('M5: the rotor\'s sweep clears the wind-rose forecast chips', await page.evaluate(() => {
+    const l = window.__galehouse.layout();
+    return l && l.clears === true && l.clearancePx > 8;
   }));
   check('HUD shows the turns gauge, order board and gear readout', await page.evaluate(() => {
     const turns = document.getElementById('hud-turns-text').textContent;
@@ -420,7 +455,9 @@ try {
   }));
   check('best score is saved and day 2 unlocks', await page.evaluate(() => {
     const s = window.__galehouse.save;
-    return s.best['1'] && s.best['1'].score === 1450 && s.best['1'].rank === 'S' && s.unlocked === 2;
+    // The seeded save already unlocked 3, so the win must keep
+    // (not shrink) the unlock — it never drops below day 2.
+    return s.best['1'] && s.best['1'].score === 1450 && s.best['1'].rank === 'S' && s.unlocked >= 2;
   }));
   check('a ground order glows in the 3D mill', await page.evaluate(() => {
     const v = window.__galehouse.views().find((x) => x.id === 'm0');
@@ -809,6 +846,10 @@ try {
     const t = document.getElementById('toast-text').textContent;
     return t.includes('Linked sail') && t.includes('East Sail rides the North Sail 1:1') &&
       t.includes('angle the North Sail') && !t.includes('s1');
+  }));
+  check('day 12 forecast chips clear the rotor too (3 chips, worst case)', await day12.evaluate(() => {
+    const l = window.__galehouse.layout();
+    return l && l.clears === true && l.clearancePx > 8;
   }));
   check('day 12 gear line names the gear, the link and the free sail', await day12.evaluate(() => {
     const gear = document.getElementById('gear-line').textContent;

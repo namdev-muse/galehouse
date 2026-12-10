@@ -1,4 +1,4 @@
-// Galehouse v0.4.0 — screenshot sweep.
+// Galehouse v0.5.0 — screenshot sweep.
 // Serves the game dir over local HTTP, loads it in a headless
 // browser, and captures menu + gameplay + days 2/3 + fail states
 // at 1280x720 (the README shots) plus 2560x1080 and 1080x2340
@@ -179,13 +179,26 @@ try {
   await page.waitForTimeout(1200);
   await shot('gameplay-1280x720.png');
 
-  // Mid-tune: walk the North Sail west three notches — 6 sacks
-  // ground, the day half done, the rotor pitched to the wind.
+  // Mid-tune + motion sequence (M5): walk the North Sail west.
+  // Frame A — anticipation (turn 2, sails at rest, no grind yet).
+  // Frame B — impact (turn 3, the sail square, grind pulse at 1,
+  // dust bursting). Frame C — aftermath (pulse decaying, pop
+  // rising). Frame D — settled (pulse back to 0). State-driven
+  // waits, not wall-clock: under swiftshader a frame takes
+  // seconds, but the pulse only moves on rAF ticks.
   await page.evaluate(() => {
     window.__galehouse.angle('s0', -1);
     window.__galehouse.angle('s0', -1);
-    window.__galehouse.angle('s0', -1);
   });
+  await page.waitForFunction(() => window.__galehouse.info().turn === 2, null, { timeout: 60000 });
+  await shot('motion-a-anticipation-1280x720.png');
+  await page.evaluate(() => window.__galehouse.angle('s0', -1));
+  await page.waitForFunction(() => window.__galehouse.info().turn === 3, null, { timeout: 60000 });
+  await shot('motion-b-impact-1280x720.png');
+  await page.waitForFunction(() => window.__galehouse.feel().grindPulse > 0 && window.__galehouse.feel().grindPulse < 0.6, null, { timeout: 300000, polling: 1000 });
+  await shot('motion-c-aftermath-1280x720.png');
+  await page.waitForFunction(() => window.__galehouse.feel().grindPulse === 0, null, { timeout: 300000, polling: 1000 });
+  await shot('motion-d-settled-1280x720.png');
   await page.waitForTimeout(500);
   await shot('gameplay-mid-1280x720.png');
 
@@ -282,8 +295,9 @@ try {
   await shotOn(tall, 'gameplay-1080x2340.png');
   await tall.close();
 
-  // README shots: menu, active play, complete.
-  for (const name of ['menu-1280x720.png', 'gameplay-1280x720.png', 'gameplay-mid-1280x720.png', 'complete-1280x720.png', 'mill3-1280x720.png']) {
+  // README shots: menu, active play, complete, gear day, late
+  // game, fail state, and the motion sequence (M5 evidence).
+  for (const name of ['menu-1280x720.png', 'gameplay-1280x720.png', 'gameplay-mid-1280x720.png', 'complete-1280x720.png', 'mill3-1280x720.png', 'mill12-late-1280x720.png', 'gameover-late-1280x720.png', 'motion-a-anticipation-1280x720.png', 'motion-b-impact-1280x720.png', 'motion-c-aftermath-1280x720.png', 'motion-d-settled-1280x720.png']) {
     const src = path.join(SHOTS_DIR, name);
     if (!fs.existsSync(src)) { console.log('  (docs copy skipped — no capture: ' + name + ')'); continue; }
     fs.copyFileSync(src, path.join(DOCS_SHOTS, name));
