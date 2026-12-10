@@ -1,4 +1,4 @@
-// Galehouse v0.4.0 — pure simulation core (no DOM, no Three.js, no Canvas).
+// Galehouse v0.5.0 — pure simulation core (no DOM, no Three.js, no Canvas).
 //
 // A 3D windmill-sail puzzle: a windmill on a sea cliff at dawn.
 // Four canvas sails on the rotor (8 notches each); each turn the
@@ -71,7 +71,7 @@
 // wind that is here. The gate outranks the sketch (Carillon M1
 // lesson, Harborlight M1 lesson, Starwheel M1 lesson).
 
-export const VERSION = '0.4.0';
+export const VERSION = '0.5.0';
 
 export const NOTCHES = 8; // compass notches around the rotor, 0..7 (0 = north)
 export const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];

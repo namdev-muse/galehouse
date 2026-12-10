@@ -1,4 +1,4 @@
-/* Galehouse v0.4.0 — the miller's tally.
+/* Galehouse v0.5.0 — the miller's tally.
    Dawn sky blue, cream canvas, timber brown, wheat gold, slate
    stone. Zero neon: the light here is dawn sun on canvas and
    timber, never a glow tube. Nothing here could be pasted into
@@ -260,6 +260,14 @@ body.reduce-flashing .flash { display: none; }
   padding: 20px;
 }
 .overlay.open { display: flex; }
+/* The main menu is a showpiece (M5): a lighter backdrop and the
+   panel drawn to the left on wide screens, so the live mill, the
+   sea and the dawn sun read on the right — the first screenshot
+   must read as a 3D game, not a flat cream slab. */
+#screen-menu { background: rgba(42, 33, 24, 0.26); }
+@media (min-width: 900px) {
+  #screen-menu { justify-content: flex-start; padding-left: 6vw; }
+}
 .panel {
   width: min(620px, 94vw); max-height: 92vh; overflow-y: auto;
   background: linear-gradient(180deg, rgba(247, 241, 221, 0.98), rgba(232, 220, 190, 0.98));
@@ -274,7 +282,10 @@ body.reduce-flashing .flash { display: none; }
   from { opacity: 0; transform: translateY(14px) scale(0.97); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
-.panel-menu { text-align: center; width: min(680px, 94vw); }
+.panel-menu {
+  text-align: center; width: min(560px, 94vw);
+  background: linear-gradient(180deg, rgba(247, 241, 221, 0.96), rgba(232, 220, 190, 0.96));
+}
 .title-rule { display: flex; align-items: center; gap: 14px; margin: 0 0 6px; }
 .title-rule span:first-child, .title-rule span:last-child {
   flex: 1; height: 2px; background: linear-gradient(90deg, transparent, var(--timber));
@@ -288,9 +299,17 @@ body.reduce-flashing .flash { display: none; }
 .panel h1 {
   margin: 0; font-family: var(--serif); font-size: 64px; letter-spacing: 0.14em;
   color: var(--timber-dark);
-  background: linear-gradient(180deg, #6e4f2a, #4a3419 55%, #c9a44a);
+  background: linear-gradient(100deg, #6e4f2a, #4a3419 40%, #c9a44a 55%, #4a3419 70%, #6e4f2a);
+  background-size: 200% 100%;
   -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
   text-shadow: none;
+  animation: title-shimmer 9s ease-in-out infinite;
+}
+/* The gold in the title drifts across the letters like dawn
+   light crossing the mill — a showpiece menu never sits still. */
+@keyframes title-shimmer {
+  0%, 100% { background-position: 0% 0; }
+  50% { background-position: 100% 0; }
 }
 .title-sub {
   margin: 2px 0 14px; font-family: var(--serif); font-style: italic;
@@ -324,7 +343,6 @@ body.reduce-flashing .flash { display: none; }
 }
 .btn.small { min-width: 0; font-size: 14px; padding: 8px 16px; }
 .menu-best { margin: 6px 0 0; font-size: 13px; color: var(--ink-soft); min-height: 16px; }
-.menu-version { margin: 2px 0 0; font-size: 11px; color: #8a7a5a; letter-spacing: 0.08em; }
 .webgl-error { color: var(--rose); font-weight: bold; }
 .track-select {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px;
