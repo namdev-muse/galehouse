@@ -1,5 +1,21 @@
 # Galehouse — Devlog
 
+## v0.2.0 — M2: the mill's full round (2026-12-10)
+
+Twelve days now, pars 6, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17 (strictly increasing from Day 3 on). The new days teach one thing each and then combine them: the long walk (D4), the walking wind (D5), the barley rush with a 2:1 gear (D6), the first link — two sails for one turn (D7), two mirrored gears (D8), the gust line where the gusts do the work (D9), three orders under staggered deadlines (D10), the counterweight — a sail that turns the other way (D11), and the dawn gale, everything at once (D12).
+
+**The park lesson (D5).** The first D5 alternated east and west every turn — but both sails could park on one wind and grind both stones, and random acting flailed into a win 1/500 (base 12000, seed 29: both sails walk west and wait). A level where all sails can sit on one wind is parkable by construction — one-wind always grinds at least as much as the split, for every stone. The fix was a walking wind (east → south-east → south → south-west → west → north-west → north): a sail that sits still is left behind, and random wins 0/500 across all five seed bases. The lesson is recorded in the D5 physics comment.
+
+**The capacity lesson (D11).** The counterweight level's rye stone is fed only by the West Sail's one-third gear share, and 19 sacks is exactly the day's capacity — 20 is unwinnable (the solver proves it). Gear-blind and gust-blind find no solution there; the link-blind plan dies on replay. D11 is the first day where all three blind bots fail.
+
+**The heap lesson (D12).** The D12 link-blind BFS explores ~50s of state and OOMs under Node's default 2GB heap. The test scripts and the CI workflow now run Node with `--max-old-space-size=4096`. The game itself is unaffected — the in-browser solver only ever runs the real (fast) search.
+
+**M1 polish fixes, all four:** the day-intro hint moved out of the top toast into its own banner above the sail dials (it hid the wind-rose forecast rows); the Day 1 hint now states the key fact (one sail alone grinds 24, the order needs 30); the wind-rose big read carries its turn label (`T5 · SW ⚡`) so a gust is never mistaken for the wind that just blew; returning to the menu now rebuilds the level grid, so the "N of 12 days ground" counter refreshes after a win.
+
+**The gates held:** smoke 341/341, bot all gates (decision clears all 12 at par; random 0/500 everywhere; greedy fails all 12; no-input fails; gear-blind fails D3/D6/D8/D11/D12; gust-blind finds no solution on D9–D12; link-blind finds no solution on D7 and dies on replay on D11), render-check green (including the new Day 12 late-board checks), tail-check green.
+
+**Known gaps (for M3+):** the 2560×1080 / 1080×2340 size sweep is captured by `tests/sweep-remainder.js` (swiftshader cannot produce those captures; a live browser can). The M3 feel-and-juice pass and the M5 graphics/menu max-out are still ahead.
+
 ## v0.1.0 — M1: the mill turns (2026-12-10)
 
 The core is in: three days, a deterministic sim, and the full shell — menu with a live demo, HUD, dials, wind-rose, juice, music, and the headless gates. The windmill on the sea cliff at dawn: stone tower, timber cap, four-sail rotor with pitch-showing canvas panels, millstones with grain sacks that fill gold, sea and cliff, drifting clouds, gust streaks.
