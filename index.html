@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Galehouse — Windmill-Sail Puzzle</title>
+<meta name="description" content="Galehouse: a 3D windmill-sail puzzle. Angle the cream canvas sails of a sea-cliff windmill so the dawn wind grinds every grain order before its deadline.">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="canvas-wrap"></div>
+<div id="vignette" class="vignette" aria-hidden="true"></div>
+<div id="flash" class="flash" aria-hidden="true"></div>
+
+<!-- HUD: the turns gauge is the biggest number on screen -->
+<div id="hud" class="hidden">
+  <div class="hud-top">
+    <span id="hud-day">Day 1 — First Wind</span>
+    <span id="hud-turns-text">Turn 0 / 9 — par 6</span>
+    <span id="hud-score">0 pts</span>
+    <button id="btn-mute-hud" class="icon-btn" type="button" aria-label="Toggle sound">♪</button>
+    <button id="btn-pause" class="icon-btn" type="button" aria-label="Pause game">II</button>
+  </div>
+  <div class="hud-turns-track" aria-hidden="true"><span id="hud-turns-bar"></span></div>
+  <div class="hud-main">
+    <div class="hud-orders">
+      <span class="hud-label">Orders</span>
+      <div id="orders"></div>
+    </div>
+    <div class="hud-wind">
+      <span class="hud-label">Wind-rose</span>
+      <div class="wind-rose">
+        <span class="wind-compass">N</span>
+        <span id="wind-arrow" class="wind-arrow">➤</span>
+        <span class="wind-compass wind-s">S</span>
+      </div>
+      <div class="wind-read"><span id="wind-dir">SE</span> <span id="wind-strength">●●●</span> <span id="wind-gust" class="wind-gust" style="display:none">⚡ gust</span></div>
+      <div id="wind-next" class="wind-next"></div>
+    </div>
+    <div class="hud-gear">
+      <span class="hud-label">Gears &amp; rigging</span>
+      <p id="gear-line" class="gear-line">—</p>
+      <div class="chip-row">
+        <button id="chip-gears" class="chip" type="button">Gears</button>
+        <button id="chip-gusts" class="chip" type="button">Gusts</button>
+        <button id="chip-links" class="chip" type="button">Links</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="hud-bottom" class="hidden">
+  <div class="hud-bottom">
+    <div id="sail-dials" class="sail-dials" role="group" aria-label="Windmill sails"></div>
+    <button id="btn-wait" class="btn wait-btn" type="button" aria-label="Wait a turn">Wait a turn (Space)</button>
+  </div>
+  <p class="hud-flow">Click a sail — or its dial buttons — to angle it one notch. 1–4 angle clockwise, Shift+1–4 counter-clockwise. Space waits; the wind still blows.</p>
+</div>
+<div id="toast" class="toast" aria-hidden="true"><span id="toast-text"></span></div>
+<div id="pops" class="pops" aria-hidden="true"></div>
+<div id="sr-status" class="sr-only" role="status" aria-live="polite"></div>
+
+<!-- Main menu over the live animated mill -->
+<div id="screen-menu" class="overlay open">
+  <div class="panel panel-menu">
+    <p class="title-rule" aria-hidden="true"><span></span><span class="title-mark">&#10022;</span><span></span></p>
+    <h1>GALEHOUSE</h1>
+    <p class="title-sub" aria-hidden="true">— angle · catch · grind —</p>
+    <p class="tagline">A stone windmill on a sea cliff at dawn. Angle the cream canvas sails so the wind grinds every grain order before its deadline — while the gears share one sail's power between two stones and the deadlines close in.</p>
+    <p id="webgl-error" class="webgl-error hidden">3D graphics couldn't start in this browser — Galehouse needs WebGL. Try a recent Chrome, Edge or Firefox on a device with graphics support.</p>
+    <div class="menu-actions">
+      <button id="btn-play" class="btn primary" type="button">Play</button>
+      <button id="btn-levels" class="btn" type="button">Days</button>
+      <button id="btn-howto" class="btn" type="button">How to Play</button>
+      <button id="btn-settings" class="btn" type="button">Settings</button>
+      <button id="btn-mute-menu" class="btn small" type="button">♪</button>
+      <p id="menu-best" class="menu-best"></p>
+      <p id="menu-version" class="menu-version">Galehouse v0.1.0</p>
+    </div>
+  </div>
+</div>
+
+<!-- Day select -->
+<div id="screen-levels" class="overlay">
+  <div class="panel">
+    <h2>Days</h2>
+    <div id="level-grid" class="track-select" aria-label="All days"></div>
+    <p class="set-hint">Clear a day to unlock the next. Best score and rank are saved per day.</p>
+    <button id="btn-levels-back" class="btn primary" type="button">Back to Menu</button>
+  </div>
+</div>
+
+<!-- How to play -->
+<div id="screen-howto" class="overlay">
+  <div class="panel">
+    <h2>How to Play</h2>
+    <ul class="howto-list">
+      <li><strong>One sail per turn.</strong> Click a sail — or its dial buttons, or press its number key (Shift+number angles it the other way) — and the sail steps one notch. The wind blows after every action: a sail square to the wind catches full (2× strength), at 45° half (1×), at 90° or behind nothing. <strong>Space</strong> waits a turn — and the wind still blows, so waiting grinds at the current angles.</li>
+      <li><strong>Grind every order</strong> — each millstone carries one grain order with a quota and a deadline — inside the turn budget. A ground order stays ground: its sack by the mill door fills golden. A turn that grinds nothing still moves the sails — exploration is never wasted, but the day is short.</li>
+      <li><strong>Gears share power.</strong> One sail can drive two stones, and the catch is shared by ratio (2:1 means two parts wheat, one part rye). A shared sail feeds the stone that is due first — read the gear line before you turn.</li>
+      <li><strong>Pre-position, don't chase.</strong> The wind-rose board shows the whole schedule: the wind that is coming matters more than the wind that is here. A sail three notches from the coming wind must start walking now. On a gust turn (⚡) a sail square to the wind catches double.</li>
+      <li>Denied angles cost nothing and always name the reason. There is <strong>no suggested sail</strong>: reading the wind is the skill.</li>
+      <li>Score: 1000 for clearing, 300 per order, 50 per turn spare. Best score and rank (S within 1 turn of par · A within 4 · B any other clear) are saved per day; clearing unlocks the next. Restart is instant with a fresh wind — failure is cheap.</li>
+    </ul>
+    <h3>Controls</h3>
+    <ul class="howto-list">
+      <li>Click a sail or its dial buttons: angle it &middot; 1–4: angle a sail clockwise &middot; Shift+1–4: counter-clockwise &middot; Space: wait &middot; R: restart day &middot; M: mute &middot; Esc closes a panel</li>
+    </ul>
+    <button id="btn-howto-close" class="btn primary" type="button">Got it</button>
+  </div>
+</div>
+
+<!-- Settings -->
+<div id="screen-settings" class="overlay">
+  <div class="panel">
+    <h2>Settings</h2>
+    <label class="slider-row">Volume
+      <input id="volume-range" type="range" min="0" max="100" value="80" aria-label="Volume">
+      <span id="volume-value">80%</span>
+    </label>
+    <label class="slider-row">Screen shake
+      <input id="shake-range" type="range" min="0" max="100" value="100" aria-label="Screen shake strength">
+      <span id="shake-value">100%</span>
+    </label>
+    <label class="toggle-row">Music
+      <input id="music-toggle" type="checkbox" checked aria-label="Music on or off">
+    </label>
+    <label class="toggle-row">Sound effects
+      <input id="sfx-toggle" type="checkbox" checked aria-label="Sound effects on or off">
+    </label>
+    <label class="toggle-row">Reduce flashing
+      <input id="reduce-flashing" type="checkbox" aria-label="Reduce flashing — no bright flashes">
+    </label>
+    <label class="slider-row">Text size
+      <select id="text-size-select" aria-label="Text size">
+        <option value="normal">Normal</option>
+        <option value="large">Large</option>
+        <option value="xlarge">Extra large</option>
+      </select>
+    </label>
+    <label class="toggle-row">High contrast
+      <input id="high-contrast-toggle" type="checkbox" aria-label="High contrast — brighter text and panels">
+    </label>
+    <button id="btn-settings-close" class="btn primary" type="button">Back to Menu</button>
+  </div>
+</div>
+
+<!-- Day complete -->
+<div id="screen-complete" class="overlay">
+  <div class="panel">
+    <h2 id="complete-title">The Day Is Ground</h2>
+    <p id="complete-score" class="big-score">Score 0</p>
+    <p id="complete-rank" class="complete-best"></p>
+    <p id="complete-best" class="complete-best"></p>
+    <button id="btn-next" class="btn primary" type="button">Next Day</button>
+    <button id="btn-replay" class="btn" type="button">Grind It Again</button>
+    <button id="btn-menu-complete" class="btn" type="button">Main Menu</button>
+  </div>
+</div>
+
+<!-- Day failed -->
+<div id="screen-gameover" class="overlay">
+  <div class="panel">
+    <h2 id="gameover-title">The Day Fades</h2>
+    <p id="gameover-reason"></p>
+    <button id="btn-retry" class="btn primary" type="button">Try Again</button>
+    <button id="btn-menu-gameover" class="btn" type="button">Main Menu</button>
+  </div>
+</div>
+
+<!-- Pause -->
+<div id="screen-pause" class="overlay">
+  <div class="panel">
+    <h2>Paused</h2>
+    <button id="btn-resume" class="btn primary" type="button">Resume</button>
+    <button id="btn-restart" class="btn" type="button">Restart Day</button>
+    <button id="btn-quit" class="btn" type="button">Quit to Menu</button>
+    <button id="btn-mute-pause" class="btn small" type="button">♪</button>
+  </div>
+</div>
+
+<script type="module" src="game.js"></script>
+</body>
+</html>
