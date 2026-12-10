@@ -1,4 +1,4 @@
-// Galehouse v0.2.0 — a 3D windmill-sail puzzle (Three.js).
+// Galehouse v0.3.0 — a 3D windmill-sail puzzle (Three.js).
 //
 // A stone windmill on a sea cliff at dawn. Four cream canvas
 // sails turn on the rotor; each turn the player angles ONE sail
@@ -217,6 +217,11 @@ const SFX = {
     [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => chime(f, 0.3, i * 0.12));
   },
   lose() { tone(330, 0.5, 'sine', 0.14, 220); tone(220, 0.6, 'sine', 0.1, 147, 0.15); },
+  // The stale sting: two low, detuned tones — a deadline missed
+  // sounds different from a day simply run out.
+  stale() { tone(196, 0.5, 'sawtooth', 0.07, 185); tone(185, 0.55, 'sawtooth', 0.06, 174, 0.06); },
+  // The fresh-start chime: a soft rising pair for a restart.
+  restart() { chime(392.0, 0.2); chime(523.25, 0.18, 0.07); },
   gear() { tone(120, 0.12, 'square', 0.06, 90); },
 };
 
@@ -724,6 +729,14 @@ function addTrauma(amount) {
 function hitStop(seconds) {
   state.hitStopUntil = performance.now() + seconds * 1000;
 }
+// The grind pulse: the HUD score pops the instant sacks are
+// ground, then eases back in the animate loop. The score is the
+// one number that must move when the mill grinds.
+function setGrindPulse(v) {
+  state.grindPulse = v;
+  const hs = $('hud-score');
+  if (hs) hs.style.transform = v > 0 ? `scale(${(1 + v * 0.12).toFixed(3)})` : '';
+}
 function flash() {
   if (settings.reduceFlashing) return;
   const el = $('flash');
@@ -939,7 +952,7 @@ function doAngle(sailId, dir, via) {
   const totalGround = ev && ev.catches ? ev.catches.reduce((s, c) => s + c.caught, 0) : 0;
   if (totalGround > 0) {
     grind(totalGround);
-    state.grindPulse = 1;
+    setGrindPulse(1);
     for (const sv of stoneViews) {
       const wp = new THREE.Vector3(sv.group.position.x, 1.2, sv.group.position.z);
       spawnBurst(wp.x, 1.2, wp.z, 10, 0xe8c96a, 1.4, 0.08);
@@ -960,9 +973,13 @@ function doAngle(sailId, dir, via) {
       }
     }
     SFX.ground();
-    state.grindPulse = 1;
+    setGrindPulse(1);
     state.feedback.ground += 1;
     state.pulsingPips = new Set(ev.newly);
+    // The pip pop is a one-beat celebration: it clears after two
+    // seconds so a later repaint never replays it (only the ids
+    // from this event are dropped, never a newer set).
+    { const pips = state.pulsingPips; setTimeout(() => { for (const id of pips) state.pulsingPips.delete(id); }, 2000); }
     addTrauma(0.22);
     hitStop(0.04);
     flash();
@@ -1007,7 +1024,7 @@ function doWait() {
   const totalGround = ev && ev.catches ? ev.catches.reduce((s, c) => s + c.caught, 0) : 0;
   if (totalGround > 0) {
     grind(totalGround);
-    state.grindPulse = 1;
+    setGrindPulse(1);
     for (const sv of stoneViews) {
       const wp = new THREE.Vector3(sv.group.position.x, 1.2, sv.group.position.z);
       spawnBurst(wp.x, 1.2, wp.z, 8, 0xe8c96a, 1.2, 0.08);
@@ -1032,9 +1049,10 @@ function doWait() {
       }
     }
     SFX.ground();
-    state.grindPulse = 1;
+    setGrindPulse(1);
     state.feedback.ground += 1;
     state.pulsingPips = new Set(ev.newly);
+    { const pips = state.pulsingPips; setTimeout(() => { for (const id of pips) state.pulsingPips.delete(id); }, 2000); }
     addTrauma(0.22);
     hitStop(0.04);
     flash();
@@ -1043,6 +1061,8 @@ function doWait() {
     SFX.gust();
     state.feedback.gust += 1;
     fireGustStreak();
+    const s = screenOf(new THREE.Vector3(0, 10, -8));
+    if (s) popAt(s.x - 40, s.y, '☁ Gust! Square sails catch double', 'gold', 3600);
   }
   syncLevelView();
   updateHud();
@@ -1086,8 +1106,12 @@ function checkRunEnd() {
     state.feedback.lose += 1;
     state.phase = 'gameover';
     state.sunTarget = 0.45;
-    SFX.lose();
+    // A missed deadline gets its own sting; a day run out gets
+    // the low fall. Either way the loss lands with a hit-stop,
+    // like the win — the fail state must punch, not fizzle.
+    if (run.failReason === 'late') SFX.stale(); else SFX.lose();
     addTrauma(0.3);
+    hitStop(0.06);
     $('gameover-title').textContent = run.failReason === 'late' ? 'The order went stale' : 'The day ran out';
     $('gameover-reason').textContent = run.failReason === 'late'
       ? `An order missed its deadline on turn ${run.turn} — ${run.ground.filter((g, i) => g >= run.level.stones[i].quota).length} of ${run.level.stones.length} orders ground.`
@@ -1103,6 +1127,11 @@ function restartLevel() {
   // Count after the restart: startLevelById resets the feedback
   // bundle, so counting before it would be wiped.
   state.feedback.restart += 1;
+  // The fresh start gets its own bundle, not just a toast: a
+  // rising chime and a small shake-settle, so restarting feels
+  // like a new dawn rather than a silent reset.
+  SFX.restart();
+  addTrauma(0.05);
   toast(`Day ${state.levelId} — fresh start.`, 3000);
 }
 
@@ -1159,7 +1188,7 @@ function updateHud(suppressWarnings = false) {
       const done = run.ground[i] >= stone.quota;
       const dueIn = stone.deadline - run.turn;
       const card = document.createElement('div');
-      card.className = `order-card${done ? ' done' : ''}${!done && dueIn <= 1 ? ' urgent' : ''}`;
+      card.className = `order-card${done ? ' done' : ''}${!done && dueIn <= 1 ? ' urgent' : ''}${state.pulsingPips.has(stone.id) ? ' just-ground' : ''}`;
       card.dataset.stone = stone.id;
       card.innerHTML = `
         <div class="order-head"><span class="order-grain">${stone.grain}</span><span class="order-name">${stone.name}</span></div>
@@ -1455,6 +1484,8 @@ function animate(now) {
   }
   for (const sv of stoneViews) sv.glow = Math.max(0, (sv.glow || 0) - dt * 2);
   state.grindPulse = Math.max(0, state.grindPulse - dt * 2);
+  // The HUD score eases back with the pulse it rode in on.
+  { const hs = $('hud-score'); if (hs) hs.style.transform = state.grindPulse > 0 ? `scale(${(1 + state.grindPulse * 0.12).toFixed(3)})` : ''; }
   // The rotor idles; it spins faster while the sails catch wind.
   state.rotorSpeed += (state.rotorTarget - state.rotorSpeed) * Math.min(1, dt * 2);
   state.rotorSpin += state.rotorSpeed * dt;
