@@ -6,6 +6,8 @@ Angle one sail one notch per turn. The wind blows after every action — a sail 
 
 **Play it:** https://namdev-muse.github.io/galehouse/
 
+**v1.0.0 — released 2026-12-11.** The full release: 12 days with solver-certified pars, gear/gust/link depth systems, and the PEAK graphics & menu pass (procedural textures, authored silhouettes, showpiece menu). Playtested FUN in a real browser — every day clears at par, and a wrong line loses.
+
 ![Menu](docs/screenshots/menu-1280x720.png)
 ![Active play](docs/screenshots/gameplay-1280x720.png)
 ![Mid-day — the North Sail is square](docs/screenshots/gameplay-mid-1280x720.png)
