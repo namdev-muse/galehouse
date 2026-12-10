@@ -1,5 +1,19 @@
 # Galehouse — Devlog
 
+## v0.3.0 — M3: feel & juice (2026-12-10)
+
+No new days, no sim changes — the whole milestone is the feedback tier, closing the gaps the M1/M2 audit found. Every event now fires a complete bundle, and two wires that were set but never read are connected.
+
+**The dead wires.** `grindPulse` was set on every grinding turn and exposed to the test hook, but nothing in the game ever read it — the HUD score never moved when the mill ground. It now pops the score readout (`setGrindPulse`, scale 1.12, eased back in the animate loop). `pulsingPips` was the same story: set on every completed order, never consumed. A just-ground order card now pops in the HUD (`just-ground` + `pip-pop` keyframes), clearing after two seconds so a later repaint never replays it.
+
+**The uneven bundles.** The gust pop ("☁ Gust! Square sails catch double") fired on the angle path but not on the wait path — waiting into Day 3's turn-5 gust played the streak and the sound with no words. Both paths now show it. The loss had trauma but no hit-stop, where the win has both — every loss now lands with a 0.06s hit-stop. And a missed deadline sounded exactly like a day run out: a late loss now gets its own sting (`SFX.stale`, two low detuned tones) while a timeout keeps the low fall, and the game-over title ("The order went stale") is asserted.
+
+**The thin bundles.** Restart was a toast and a counter — a fresh start now gets a rising chime and a small shake-settle. The miss already had its bundle; it is now timed: the toast, tone, puff and shake land within 100ms of the tap (asserted in the render check with an in-page timed click).
+
+**The gates held:** smoke 341/341, bot all gates (unchanged — the sim is untouched), render-check 66/66 (four new M3 checks: miss <100ms, score pop, just-ground card pop, wait-path gust bundle; the late-loss check now also asserts the stale title), tail-check 13/13, zero console errors.
+
+**Known gaps (for M4+):** the 2560×1080 / 1080×2340 size sweep is captured by `tests/sweep-remainder.js` (swiftshader cannot produce those captures; a live browser can). The M4 depth systems and the M5 graphics/menu max-out are still ahead.
+
 ## v0.2.0 — M2: the mill's full round (2026-12-10)
 
 Twelve days now, pars 6, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17 (strictly increasing from Day 3 on). The new days teach one thing each and then combine them: the long walk (D4), the walking wind (D5), the barley rush with a 2:1 gear (D6), the first link — two sails for one turn (D7), two mirrored gears (D8), the gust line where the gusts do the work (D9), three orders under staggered deadlines (D10), the counterweight — a sail that turns the other way (D11), and the dawn gale, everything at once (D12).
