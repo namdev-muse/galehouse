@@ -1,4 +1,4 @@
-// Galehouse v0.3.0 — screenshot sweep.
+// Galehouse v0.4.0 — screenshot sweep.
 // Serves the game dir over local HTTP, loads it in a headless
 // browser, and captures menu + gameplay + days 2/3 + fail states
 // at 1280x720 (the README shots) plus 2560x1080 and 1080x2340
@@ -228,6 +228,28 @@ try {
   await l3.waitForTimeout(800);
   await shotOn(l3, 'gameover-late-1280x720.png');
   await l3.close();
+
+  // Late game (M4 scorecard): day 12 ten turns in — the first
+  // ten moves of the documented solver path (physics.js: s0+
+  // s0- s0- s0- s2- s0+ s0+ s0+ s0+ s0+), one turn before the
+  // turn-11 gust, wheat half ground, deadline 14 closing in.
+  // No in-page solve: the D12 BFS is too slow under swiftshader.
+  const l12 = await context.newPage();
+  await routeThree(l12, cachedThree);
+  l12.on('console', (msg) => { if (msg.type() === 'error') errors.push(`console: ${msg.text()}`); });
+  l12.on('pageerror', (err) => errors.push(`pageerror: ${String(err)}`));
+  await l12.goto(`http://127.0.0.1:${port}/?mill=12&unlock=1`, { waitUntil: 'commit', timeout: 90000 });
+  await l12.waitForFunction(() => window.__galehouse, null, { timeout: 60000 });
+  await l12.waitForFunction(() => window.__galehouse.state.phase === 'playing', null, { timeout: 90000 });
+  await l12.evaluate(() => {
+    const moves = [['s0', 1], ['s0', -1], ['s0', -1], ['s0', -1], ['s2', -1],
+      ['s0', 1], ['s0', 1], ['s0', 1], ['s0', 1], ['s0', 1]];
+    for (const [sail, dir] of moves) window.__galehouse.angle(sail, dir);
+  });
+  await l12.waitForFunction(() => window.__galehouse.info().turn === 10, null, { timeout: 60000 });
+  await l12.waitForTimeout(1200);
+  await shotOn(l12, 'mill12-late-1280x720.png');
+  await l12.close();
 
   // Size sweep: ultrawide + portrait, active play on day 1.
   const wide = await context.newPage();

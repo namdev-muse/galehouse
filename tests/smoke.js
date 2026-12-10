@@ -1,10 +1,11 @@
-// Galehouse v0.3.0 — smoke tests for the pure sim (physics.js).
+// Galehouse v0.4.0 — smoke tests for the pure sim (physics.js).
 // Run: node tests/smoke.js
 import {
   VERSION, NOTCHES, DIRS, LEVELS, levelById, createRun, startRun, act, solve,
   solveFromRun, rankFor, ordersDone, windAt, gustAt, notchDiff, alignFactor,
   sailCatch, splitCatch, countGears, countLinks, countGusts, sailById,
   angleableSails, linkedFollowers, applyAngle, mulberry32,
+  gearLineFor, linkPhrase, linkShort, gustTurns,
 } from '../physics.js';
 
 let passed = 0;
@@ -15,7 +16,7 @@ function check(name, cond, extra) {
 }
 
 console.log('smoke: Galehouse ' + VERSION);
-check('version is 0.3.0', VERSION === '0.3.0', VERSION);
+check('version is 0.4.0', VERSION === '0.4.0', VERSION);
 check('12 levels defined', LEVELS.length === 12);
 check('eight compass notches around the rotor', NOTCHES === 8 && DIRS.length === 8);
 check('wind directions are the 8 compass points', DIRS.join(',') === 'N,NE,E,SE,S,SW,W,NW');
@@ -452,6 +453,43 @@ check('scores at par are 1450,1750,1750,1450,1750,1750,1750,1750,1750,2050,2050,
   check('linkage: the linkage-blind solver finds NO solution (the drag is load-bearing)',
     solve(level, { ignoreLinks: true }) === null,
     JSON.stringify(solve(level, { ignoreLinks: true })));
+}
+
+// --- M4: the rigging readout names the driver and the ratio ----------------
+// The gear line is the HUD's voice for the depth systems: a shared
+// drive names its stones and ratio, a linked sail names its driver
+// and ratio — never a raw sail id ("linked to s0" was the M3 bug).
+{
+  check('M4: D3 gear line names the shared drive and its ratio',
+    gearLineFor(levelById(3)) === 'North Sail → Wheat Stone : Rye Stone (2:1)  •  East Sail → Wheat Stone  •  West Sail → Rye Stone',
+    gearLineFor(levelById(3)));
+  check('M4: D7 gear line names the link driver and its ratio',
+    gearLineFor(levelById(7)).includes('South Sail rides the North Sail 1:1'),
+    gearLineFor(levelById(7)));
+  check('M4: D11 gear line names the counter-rotation',
+    gearLineFor(levelById(11)).includes('South Sail counter-rotates to the North Sail'),
+    gearLineFor(levelById(11)));
+  check('M4: D12 gear line names the gear, the link and the free sail',
+    gearLineFor(levelById(12)).includes('North Sail → Wheat Stone : Barley Stone (2:1)') &&
+    gearLineFor(levelById(12)).includes('East Sail rides the North Sail 1:1') &&
+    gearLineFor(levelById(12)).includes('West Sail → Rye Stone'),
+    gearLineFor(levelById(12)));
+  check('M4: D1 gear line has no gear, no link — two plain drives',
+    gearLineFor(levelById(1)) === 'North Sail → Great Stone  •  South Sail → Great Stone',
+    gearLineFor(levelById(1)));
+  check('M4: linkPhrase is null for an unlinked sail',
+    linkPhrase(levelById(1), levelById(1).sails[0]) === null);
+  check('M4: linkShort is terse for a dial ("rides North Sail", "counter-rotates to North Sail")',
+    linkShort(levelById(7), levelById(7).sails[1]) === 'rides North Sail' &&
+    linkShort(levelById(11), levelById(11).sails[1]) === 'counter-rotates to North Sail',
+    linkShort(levelById(7), levelById(7).sails[1]) + ' / ' + linkShort(levelById(11), levelById(11).sails[1]));
+  check('M4: no gear line ever prints a raw sail id (no "s0"/"s1" anywhere)',
+    LEVELS.every((l) => !/s[0-9]/.test(gearLineFor(l))),
+    LEVELS.map((l) => gearLineFor(l)).join(' // '));
+  check('M4: gustTurns names the gust turns (D12: 5, 11, 15; D1: none)',
+    JSON.stringify(gustTurns(levelById(12))) === JSON.stringify([5, 11, 15]) &&
+    JSON.stringify(gustTurns(levelById(1))) === JSON.stringify([]),
+    JSON.stringify(gustTurns(levelById(12))));
 }
 
 // --- solveFromRun recovers mid-run --------------------------------------------

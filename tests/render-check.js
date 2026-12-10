@@ -1,4 +1,4 @@
-// Galehouse v0.3.0 — headless browser render check.
+// Galehouse v0.4.0 — headless browser render check.
 // Serves the game dir over local HTTP, loads it in a headless
 // browser, and asserts the M1 build by hook and by eye:
 //   - the menu renders over a LIVE demo (the demo mill replays
@@ -41,7 +41,14 @@
 //     progression, not just a pip on the board)
 //   - M1 depth seeds: the gear is visible in the HUD (the 2:1
 //     split on day 3) and the gust turn is marked on the
-//     wind-rose; the link slot reads as locked until Day 4
+//     wind-rose
+//   - M4 depth systems unlocked in the UI: the gear readout
+//     names the driver sail and its ratio (never a raw id), the
+//     chips name this day's gears / gust turns / links (a day
+//     with none says so), a linked sail's denial names its
+//     driver, and the follower dial names the driver it rides;
+//     the rank badge surfaces on the complete screen and on the
+//     day-select card
 //   - accessibility toggles (shake/flash/music/text/contrast)
 //     apply and persist
 //   - zero console errors and zero page errors
@@ -283,7 +290,7 @@ try {
   check('menu shows the version, no engine text', await page.evaluate(() => {
     const v = document.querySelector('#menu-version').textContent;
     const body = document.body.innerText;
-    return v.includes('v0.3.0') && !body.includes('Three.js') && !body.includes('0.160.0');
+    return v.includes('v0.4.0') && !body.includes('Three.js') && !body.includes('0.160.0');
   }));
   check('menu lists 12 days in the day select', await page.evaluate(() => {
     document.querySelector('#btn-levels').click();
@@ -325,17 +332,19 @@ try {
   check('HUD shows 2 sail dials (4 angle buttons)', await page.evaluate(() =>
     document.querySelectorAll('#sail-dials .sail-dial').length === 2 &&
     document.querySelectorAll('#sail-dials .dial-btn').length === 4));
-  check('the chips describe the gear, gust and link rules on click', await page.evaluate(() => {
+  check('the chips name this day\'s rigging on click', await page.evaluate(() => {
     document.querySelector('#chip-gears').click();
     const t1 = document.getElementById('toast-text').textContent;
     document.querySelector('#chip-gusts').click();
     const t2 = document.getElementById('toast-text').textContent;
     document.querySelector('#chip-links').click();
     const t3 = document.getElementById('toast-text').textContent;
-    return t1.includes('Gears') && t1.includes('shared by ratio') &&
-      t2.includes('Gusts') && t2.includes('double') &&
-      t3.includes('Links') && t3.includes('locked');
+    return t1.includes('Gears') && t1.includes('no geared sail today') &&
+      t2.includes('Gusts') && t2.includes('no gust today') &&
+      t3.includes('Links') && t3.includes('Day 7');
   }));
+  check('the links chip reads "none today" on a linkless day (M4: no more locked "?" slot)', await page.evaluate(() =>
+    document.getElementById('chip-links').textContent.includes('Links: none today')));
   await page.waitForTimeout(500);
 
   // --- a real canvas click angles a sail ----------------------------------
@@ -577,6 +586,18 @@ try {
   await page.waitForFunction(() => document.getElementById('screen-pause').classList.contains('open'), null, { timeout: 5000 });
   await page.click('#btn-quit');
   await page.waitForFunction(() => window.__galehouse.state.phase === 'menu', null, { timeout: 15000 });
+  // Rank badge on the day-select card (M4: assert the badge, do
+  // not rebuild) — read here, after quitting to the menu, so the
+  // navigation cannot disturb the complete-screen flow above.
+  check('the rank badge surfaces on the day-select card', await page.evaluate(async () => {
+    document.querySelector('#btn-levels').click();
+    await new Promise((r) => setTimeout(r, 300));
+    const card = document.querySelectorAll('#level-grid .level-card')[0];
+    const best = card ? card.querySelector('.level-best').textContent : '';
+    const menu = document.getElementById('menu-best').textContent;
+    document.querySelector('#btn-levels-back').click();
+    return best.includes('Best 1450') && best.includes('Rank S') && menu.includes('1 of 12 days ground');
+  }));
   await page.click('#btn-settings', { timeout: 120000 });
   await page.waitForFunction(() => document.getElementById('screen-settings').classList.contains('open'), null, { timeout: 5000 });
   await page.evaluate(() => { document.getElementById('reduce-flashing').click(); });
@@ -608,17 +629,27 @@ try {
   const day3 = await fresh(`http://127.0.0.1:${port}/?mill=3&unlock=1`);
   await day3.waitForFunction(() => window.__galehouse.state.phase === 'playing', null, { timeout: 90000 });
   await day3.waitForFunction(() => window.__galehouse.info().levelId === 3, null, { timeout: 15000 });
-  check('day 3 shows the gear linkage in the HUD', await day3.evaluate(() => {
+  check('day 3 shows the gear linkage in the HUD (driver + ratio named)', await day3.evaluate(() => {
     const gear = document.getElementById('gear-line').textContent;
-    return gear.includes('North Sail') && gear.includes('Wheat Stone 2') && gear.includes('Rye Stone 1');
+    return gear.includes('North Sail') && gear.includes('Wheat Stone : Rye Stone (2:1)') && !gear.includes('s0');
   }));
   check('day 3 shows 3 sail dials and 2 order cards', await day3.evaluate(() =>
     document.querySelectorAll('#sail-dials .sail-dial').length === 3 &&
     document.querySelectorAll('#orders .order-card').length === 2));
   check('day 3 marks its gust turn on the wind-rose', await day3.evaluate(() =>
     document.getElementById('chip-gusts').textContent.includes('Gusts: 1 today')));
-  check('the link slot reads as locked on day 3 (no links yet — the first link is Day 7)', await day3.evaluate(() =>
-    document.getElementById('chip-links').textContent.includes('locked')));
+  check('the links chip reads "none today" on day 3 (M4: the "?" slot is unlocked — links first appear Day 7)', await day3.evaluate(() =>
+    document.getElementById('chip-links').textContent.includes('Links: none today')));
+  check('day 3 gears chip names the geared sail and its ratio', await day3.evaluate(() => {
+    document.querySelector('#chip-gears').click();
+    const t = document.getElementById('toast-text').textContent;
+    return t.includes('Gears') && t.includes('North Sail') && t.includes('2:1') && t.includes('Wheat Stone') && t.includes('Rye Stone');
+  }));
+  check('day 3 gusts chip names the gust turn', await day3.evaluate(() => {
+    document.querySelector('#chip-gusts').click();
+    const t = document.getElementById('toast-text').textContent;
+    return t.includes('Gusts') && t.includes('turn 5') && t.includes('double');
+  }));
   const sol3 = await day3.evaluate(() => window.__galehouse.solution(3));
   check('day 3 has a solver path at par 8', sol3 && sol3.turns === 8 && sol3.path.length === 8);
   for (let idx = 0; idx < 3; idx++) {
@@ -697,6 +728,47 @@ try {
   await shot(day2, 'orders-day2-1280x720.png');
   await day2.close();
 
+  // --- the linked pair: day 7 (M4: the link reads in the HUD) ------------
+  const day7 = await fresh(`http://127.0.0.1:${port}/?mill=7&unlock=1`);
+  await day7.waitForFunction(() => window.__galehouse.state.phase === 'playing', null, { timeout: 90000 });
+  await day7.waitForFunction(() => window.__galehouse.info().levelId === 7, null, { timeout: 15000 });
+  check('day 7 gear line names the link driver and its ratio', await day7.evaluate(() => {
+    const gear = document.getElementById('gear-line').textContent;
+    return gear.includes('South Sail rides the North Sail 1:1') && !gear.includes('s0');
+  }));
+  check('day 7 follower dial names the driver it rides', await day7.evaluate(() => {
+    const dial = document.querySelector('.sail-dial[data-sail="s1"] .dial-drive');
+    return dial && dial.textContent.includes('Barley Stone') && dial.textContent.includes('rides North Sail');
+  }));
+  check('day 7 links chip counts the link', await day7.evaluate(() =>
+    document.getElementById('chip-links').textContent.includes('Links: 1')));
+  check('day 7 links chip names the link on click', await day7.evaluate(() => {
+    document.querySelector('#chip-links').click();
+    const t = document.getElementById('toast-text').textContent;
+    return t.includes('Links') && t.includes('South Sail rides the North Sail 1:1');
+  }));
+  await day7.close();
+
+  // --- the counterweight: day 11 (M4: counter-rotation named) -------------
+  const day11 = await fresh(`http://127.0.0.1:${port}/?mill=11&unlock=1`);
+  await day11.waitForFunction(() => window.__galehouse.state.phase === 'playing', null, { timeout: 90000 });
+  await day11.waitForFunction(() => window.__galehouse.info().levelId === 11, null, { timeout: 15000 });
+  check('day 11 gear line names the counter-rotation', await day11.evaluate(() => {
+    const gear = document.getElementById('gear-line').textContent;
+    return gear.includes('South Sail counter-rotates to the North Sail') &&
+      gear.includes('West Sail → Wheat Stone : Rye Stone (2:1)');
+  }));
+  check('day 11 follower dial names the counter-rotation', await day11.evaluate(() => {
+    const dial = document.querySelector('.sail-dial[data-sail="s1"] .dial-drive');
+    return dial && dial.textContent.includes('counter-rotates to North Sail');
+  }));
+  check('day 11 gusts chip names its single gust turn', await day11.evaluate(() => {
+    document.querySelector('#chip-gusts').click();
+    const t = document.getElementById('toast-text').textContent;
+    return t.includes('Gusts') && t.includes('turn 9');
+  }));
+  await day11.close();
+
   // --- the dawn gale: day 12 (link + gears + gusts + three orders) ---------
   // No in-page solve here — the Node bot harness certifies par 17
   // (the BFS takes ~10s in Node and far longer under swiftshader).
@@ -732,6 +804,17 @@ try {
     const ok = window.__galehouse.angle('s1', 1);
     const i = window.__galehouse.info();
     return ok === false && i.deniedReason === 'locked' && i.turn === 0;
+  }));
+  check('the locked denial names the driver sail by name (M4)', await day12.evaluate(() => {
+    const t = document.getElementById('toast-text').textContent;
+    return t.includes('Linked sail') && t.includes('East Sail rides the North Sail 1:1') &&
+      t.includes('angle the North Sail') && !t.includes('s1');
+  }));
+  check('day 12 gear line names the gear, the link and the free sail', await day12.evaluate(() => {
+    const gear = document.getElementById('gear-line').textContent;
+    return gear.includes('North Sail → Wheat Stone : Barley Stone (2:1)') &&
+      gear.includes('East Sail rides the North Sail 1:1') &&
+      gear.includes('West Sail → Rye Stone');
   }));
   check('the intro banner hides on the first action', await day12.evaluate(() => {
     window.__galehouse.angle('s0', 1);

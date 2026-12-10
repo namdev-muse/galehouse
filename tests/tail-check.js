@@ -1,4 +1,4 @@
-// Galehouse v0.3.0 — tail check: the short deep-link / a11y /
+// Galehouse v0.4.0 — tail check: the short deep-link / a11y /
 // portrait / HUD-overflow tail of render-check.js, split out so
 // it runs on its own. (The full render-check's long swiftshader
 // session is slow, so the tail proves in isolation what it
@@ -216,7 +216,7 @@ try {
     const dials = document.querySelectorAll('#sail-dials .sail-dial').length;
     const cards = document.querySelectorAll('#orders .order-card').length;
     const gear = document.getElementById('gear-line').textContent;
-    return dials === 3 && cards === 2 && gear.includes('North Sail') && gear.includes('Wheat Stone 2');
+    return dials === 3 && cards === 2 && gear.includes('North Sail') && gear.includes('Wheat Stone : Rye Stone (2:1)');
   }), await unlock.evaluate(() => JSON.stringify({ dials: document.querySelectorAll('#sail-dials .sail-dial').length, gear: document.getElementById('gear-line').textContent })));
   await shot(unlock, 'mill3-1280x720.png');
   await unlock.evaluate(() => window.__galehouse.startLevel(12));
@@ -226,7 +226,7 @@ try {
     const gear = document.getElementById('gear-line').textContent;
     const i = window.__galehouse.info();
     return dials === 3 && cards === 3 && i.levelId === 12 &&
-      gear.includes('Wheat Stone 2') && gear.includes('linked to');
+      gear.includes('Wheat Stone : Barley Stone (2:1)') && gear.includes('East Sail rides the North Sail 1:1');
   }));
   await shot(unlock, 'mill12-1280x720.png');
   await unlock.close();
