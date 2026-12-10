@@ -1,4 +1,4 @@
-// Galehouse v0.5.0 — a 3D windmill-sail puzzle (Three.js).
+// Galehouse v1.0.0 — a 3D windmill-sail puzzle (Three.js).
 //
 // A stone windmill on a sea cliff at dawn. Four cream canvas
 // sails turn on the rotor; each turn the player angles ONE sail
@@ -25,7 +25,7 @@ import {
   ordersDone, windAt, gustAt, notchDiff, alignFactor, angleableSails,
   linkedFollowers, countGears, countGusts, countLinks,
   gearLineFor, linkPhrase, linkShort, gustTurns,
-} from './physics.js?v=0.5.0';
+} from './physics.js?v=1.0.0';
 
 const $ = (id) => document.getElementById(id);
 
