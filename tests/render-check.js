@@ -1,4 +1,4 @@
-// Galehouse v0.5.0 — headless browser render check.
+// Galehouse v1.0.0 — headless browser render check.
 // Serves the game dir over local HTTP, loads it in a headless
 // browser, and asserts the M1 build by hook and by eye:
 //   - the menu renders over a LIVE demo (the demo mill replays
@@ -300,7 +300,7 @@ try {
   }));
   check('menu shows no dev text (no version, no engine name)', await page.evaluate(() => {
     const body = document.body.innerText;
-    return !body.includes('v0.5.0') && !body.includes('Three.js') && !body.includes('0.160.0') &&
+    return !body.includes('v1.0.0') && !body.includes('Three.js') && !body.includes('0.160.0') &&
       !document.querySelector('#menu-version');
   }));
   check('an existing v0.4.0 save still loads (best + unlocks survive)', await page.evaluate(() => {

@@ -1,4 +1,4 @@
-// Galehouse v0.5.0 — smoke tests for the pure sim (physics.js).
+// Galehouse v1.0.0 — smoke tests for the pure sim (physics.js).
 // Run: node tests/smoke.js
 import {
   VERSION, NOTCHES, DIRS, LEVELS, levelById, createRun, startRun, act, solve,
@@ -16,7 +16,7 @@ function check(name, cond, extra) {
 }
 
 console.log('smoke: Galehouse ' + VERSION);
-check('version is 0.5.0', VERSION === '0.5.0', VERSION);
+check('version is 1.0.0', VERSION === '1.0.0', VERSION);
 check('12 levels defined', LEVELS.length === 12);
 check('eight compass notches around the rotor', NOTCHES === 8 && DIRS.length === 8);
 check('wind directions are the 8 compass points', DIRS.join(',') === 'N,NE,E,SE,S,SW,W,NW');
