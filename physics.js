@@ -1,4 +1,4 @@
-// Galehouse v0.3.0 — pure simulation core (no DOM, no Three.js, no Canvas).
+// Galehouse v0.4.0 — pure simulation core (no DOM, no Three.js, no Canvas).
 //
 // A 3D windmill-sail puzzle: a windmill on a sea cliff at dawn.
 // Four canvas sails on the rotor (8 notches each); each turn the
@@ -71,7 +71,7 @@
 // wind that is here. The gate outranks the sketch (Carillon M1
 // lesson, Harborlight M1 lesson, Starwheel M1 lesson).
 
-export const VERSION = '0.3.0';
+export const VERSION = '0.4.0';
 
 export const NOTCHES = 8; // compass notches around the rotor, 0..7 (0 = north)
 export const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -555,6 +555,55 @@ export function countLinks(level) {
 
 export function countGusts(level) {
   return (level.gusts || []).length;
+}
+
+// ------------------------------------------------------------------ rigging
+// Presentation strings for the depth systems (pure, no DOM): the
+// gear readout names the driver sail and its ratio, so the HUD
+// can say what the rigging does without the game layer
+// re-deriving it. M4 unlocks these in the UI — at M1–M3 the link
+// slot read as a locked "?" and the gear line printed the raw
+// driver id ("linked to s0"); now every line names the sail.
+export function linkPhrase(level, sail) {
+  if (!sail || !sail.link) return null;
+  const driver = sailById(level, sail.link.driver);
+  const driverName = driver ? driver.name : sail.link.driver;
+  if (sail.link.ratio === -1) return `${sail.name} counter-rotates to the ${driverName}`;
+  if (sail.link.ratio === 2) return `${sail.name} rides the ${driverName} ×2`;
+  return `${sail.name} rides the ${driverName} 1:1`;
+}
+
+// Short link phrase for a sail dial: "rides North Sail",
+// "counter-rotates to North Sail", "rides North Sail ×2".
+export function linkShort(level, sail) {
+  if (!sail || !sail.link) return null;
+  const driver = sailById(level, sail.link.driver);
+  const driverName = driver ? driver.name : sail.link.driver;
+  if (sail.link.ratio === -1) return `counter-rotates to ${driverName}`;
+  if (sail.link.ratio === 2) return `rides ${driverName} ×2`;
+  return `rides ${driverName}`;
+}
+
+// The gear readout: one line per sail — a shared drive names its
+// stones and its ratio ("North Sail → Wheat Stone : Rye Stone
+// (2:1)"), a single drive names its stone, and a linked sail
+// names its driver and ratio. Joined with •, as the HUD shows.
+export function gearLineFor(level) {
+  const parts = [];
+  for (const sail of level.sails) {
+    if (sail.drive.length > 1) {
+      parts.push(`${sail.name} → ${sail.drive.map((d) => level.stones[d.stone].name).join(' : ')} (${sail.drive.map((d) => d.ratio).join(':')})`);
+    } else if (sail.drive.length === 1) {
+      parts.push(`${sail.name} → ${level.stones[sail.drive[0].stone].name}`);
+    }
+    if (sail.link) parts.push(linkPhrase(level, sail));
+  }
+  return parts.join('  •  ') || 'No gears rigged today.';
+}
+
+// The gust turns of a day, in order — the chips toast names them.
+export function gustTurns(level) {
+  return (level.gusts || []).map((g) => g.turn);
 }
 
 // ------------------------------------------------------------------ sails

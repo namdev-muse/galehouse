@@ -1,4 +1,4 @@
-// Galehouse v0.3.0 — a 3D windmill-sail puzzle (Three.js).
+// Galehouse v0.4.0 — a 3D windmill-sail puzzle (Three.js).
 //
 // A stone windmill on a sea cliff at dawn. Four cream canvas
 // sails turn on the rotor; each turn the player angles ONE sail
@@ -24,6 +24,7 @@ import {
   VERSION, LEVELS, NOTCHES, DIRS, levelById, startRun, act, solve, rankFor,
   ordersDone, windAt, gustAt, notchDiff, alignFactor, angleableSails,
   linkedFollowers, countGears, countGusts, countLinks,
+  gearLineFor, linkPhrase, linkShort, gustTurns,
 } from './physics.js';
 
 const $ = (id) => document.getElementById(id);
@@ -920,7 +921,15 @@ function doAngle(sailId, dir, via) {
     addTrauma(0.08);
     state.feedback.denied += 1;
     state.lastDenialAt = performance.now();
-    toast(`${DENIED_TITLE[reason] || 'Cannot angle'} — ${DENIED_TEXT[reason] || DENIED_TEXT.none}`);
+    // A linked sail's denial names its driver and ratio (M4) —
+    // "South Sail rides the North Sail 1:1 — angle the North
+    // Sail and it follows." Never a bare id, never silence.
+    let deniedText = DENIED_TEXT[reason] || DENIED_TEXT.none;
+    if (reason === 'locked' && sail && sail.link) {
+      const driver = level.sails.find((s) => s.id === sail.link.driver);
+      deniedText = `${linkPhrase(level, sail)} — angle the ${driver ? driver.name : sail.link.driver} and it follows.`;
+    }
+    toast(`${DENIED_TITLE[reason] || 'Cannot angle'} — ${deniedText}`);
     const view = sailViews.find((v) => v.sail.id === sailId);
     if (view) {
       const wp = new THREE.Vector3();
@@ -1232,23 +1241,14 @@ function updateHud(suppressWarnings = false) {
       nextEl.appendChild(chip);
     }
   }
-  // Gear readout: who drives whom, and the locked "?" slots.
+  // Gear readout: who drives whom, and at what ratio — the
+  // depth systems unlocked at M4 (the link slot no longer reads
+  // as a locked "?", and the driver is named, never an id).
   const gearLine = $('gear-line');
-  if (gearLine) {
-    const parts = [];
-    for (const sail of level.sails) {
-      if (sail.drive.length > 1) {
-        parts.push(`${sail.name} → ${sail.drive.map((d) => `${level.stones[d.stone].name} ${d.ratio}`).join(' : ')}`);
-      } else if (sail.drive.length === 1) {
-        parts.push(`${sail.name} → ${level.stones[sail.drive[0].stone].name}`);
-      }
-      if (sail.link) parts.push(`${sail.name} is linked to ${sail.link.driver}`);
-    }
-    gearLine.textContent = parts.join('  •  ') || 'No gears rigged today.';
-  }
+  if (gearLine) gearLine.textContent = gearLineFor(level);
   $('chip-gears').textContent = `Gears: ${countGears(level)} rigged`;
   $('chip-gusts').textContent = `Gusts: ${countGusts(level)} today`;
-  $('chip-links').textContent = countLinks(level) > 0 ? `Links: ${countLinks(level)}` : 'Links: ? (locked)';
+  $('chip-links').textContent = countLinks(level) > 0 ? `Links: ${countLinks(level)}` : 'Links: none today';
   // Sail dials: notch, compass arrow, angle buttons.
   for (const sv of sailViews) {
     const idx = level.sails.indexOf(sv.sail);
@@ -1295,7 +1295,7 @@ function buildSailDials(level) {
         <button class="dial-btn dial-minus" aria-label="Angle ${sail.name} counter-clockwise">⟲</button>
         <button class="dial-btn dial-plus" aria-label="Angle ${sail.name} clockwise">⟳</button>
       </div>
-      <div class="dial-drive">${sail.drive.map((d) => level.stones[d.stone].name).join(' + ')}</div>`;
+      <div class="dial-drive">${sail.drive.map((d) => level.stones[d.stone].name).join(' + ')}${sail.link ? ` · ${linkShort(level, sail)}` : ''}</div>`;
     dial.querySelector('.dial-minus').addEventListener('click', () => doAngle(sail.id, -1, 'button'));
     dial.querySelector('.dial-plus').addEventListener('click', () => doAngle(sail.id, 1, 'button'));
     dial.addEventListener('mouseenter', () => setHoverSail(sail.id));
@@ -1694,14 +1694,37 @@ function bindUi() {
   $('btn-mute-pause').addEventListener('click', toggleMute);
   $('btn-pause').addEventListener('click', pauseGame);
   $('btn-wait').addEventListener('click', () => { doWait(); });
+  // The chips name THIS day's rigging (M4): the gears and gust
+  // turns actually rigged, the links actually joined — not a
+  // generic rule card. A day with none says so, and the links
+  // chip names the first linked day (Day 7).
   $('chip-gears').addEventListener('click', () => {
-    toast('Gears — one sail can drive two stones, and the catch is shared by ratio. A shared sail feeds the stone that is due first — read the gear line before you turn.');
+    const level = state.run ? state.run.level : null;
+    const geared = level ? level.sails.filter((s) => s.drive.length > 1) : [];
+    if (geared.length) {
+      const bits = geared.map((s) => `${s.name} shares its catch ${s.drive.map((d) => d.ratio).join(':')} between ${s.drive.map((d) => level.stones[d.stone].name).join(' and ')}`);
+      toast(`Gears — ${bits.join('; ')}. A shared sail feeds the stone that is due first — read the gear line before you turn.`);
+    } else {
+      toast('Gears — no geared sail today: each sail drives one stone, so every catch goes where it is aimed.');
+    }
   });
   $('chip-gusts').addEventListener('click', () => {
-    toast('Gusts — on a gust turn a sail square to the wind catches double. The wind-rose board marks gust turns with a ⚡.');
+    const level = state.run ? state.run.level : null;
+    const turns = level ? gustTurns(level) : [];
+    if (turns.length) {
+      toast(`Gusts — turn${turns.length > 1 ? 's' : ''} ${turns.join(', ')}: a sail square to the wind catches double then. The wind-rose marks gust turns with a ⚡.`);
+    } else {
+      toast('Gusts — no gust today: the wind blows steady, so the day is won on positioning alone.');
+    }
   });
   $('chip-links').addEventListener('click', () => {
-    toast('Links — later days rig sails together: angle the driver and the follower rides along. This day has no linked sails — the slot is locked until Day 4.');
+    const level = state.run ? state.run.level : null;
+    const linked = level ? level.sails.filter((s) => s.link) : [];
+    if (linked.length) {
+      toast(`Links — ${linked.map((s) => linkPhrase(level, s)).join('; ')}. Angle the driver and the follower rides along.`);
+    } else {
+      toast('Links — no linked sails today. Links first appear on Day 7, when two sails are rigged together.');
+    }
   });
   $('volume-range').addEventListener('input', (e) => {
     settings.volume = Number(e.target.value);
